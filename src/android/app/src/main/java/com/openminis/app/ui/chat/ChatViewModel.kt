@@ -9413,6 +9413,27 @@ class ChatViewModel(
      * instance was edited since it was built. Called where a turn takes
      * [currentProvider] (send, retry, resume); never mid-stream.
      */
+    /**
+     * [T-cchaha-kernel] Route the turn through the bundled cc-haha kernel when
+     * the user turned it on, else hand back the provider unchanged.
+     *
+     * Substituted at the three drain call sites rather than inside
+     * [drainQueuedPrompts] because everything else in the loop — history,
+     * persistence, stop, retry, usage — is provider-agnostic and stays exactly
+     * as it is. The kernel brings its own tools, so Minis' tool definitions
+     * passed alongside are simply ignored by it.
+     */
+    private fun kernelOr(base: LLMProvider): LLMProvider {
+        if (!com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context)) return base
+        val sid = activeSessionId.ifEmpty { sessionId }
+        return com.openminis.app.provider.cchaha.CchahaKernelProvider(
+            context = context,
+            model = currentModel ?: base.model,
+            sessionId = sid,
+            workspaceSessionId = sid,
+        )
+    }
+
     private fun rebuildProviderIfEdited() {
         if (pendingProviderEdits.isEmpty() || _isStreaming.value) return
         val entryId = _activeEntryId.value ?: return
@@ -9873,7 +9894,7 @@ class ChatViewModel(
                         AppLogger.info(TAG_STREAM, "send runAgentLoop RETURN normal")
                         // Drain any prompts the user queued while this loop was running.
                         // Skipped on cancel: cancelled job won't reach here.
-                        drainQueuedPrompts(provider, systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "send drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "send runAgentLoop CANCELLED")
@@ -10249,7 +10270,7 @@ class ChatViewModel(
                             fallbackStrategy = activeFallbackStrategy,
                         )
                         AppLogger.info(TAG_STREAM, "retryLast runAgentLoop RETURN normal")
-                        drainQueuedPrompts(provider, systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "retryLast drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "retryLast runAgentLoop CANCELLED")
@@ -17756,7 +17777,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                     try {
                         AppLogger.info(TAG_STREAM, "resumeQueueAfterCancel drainQueuedPrompts CALL")
                         drainQueuedPrompts(
-                            provider = provider,
+                            provider = kernelOr(provider),
                             systemPrompt = systemPrompt,
                             fallbackProviders = fallbackProviders,
                             fallbackStrategy = activeFallbackStrategy,
@@ -18063,7 +18084,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                             fallbackStrategy = activeFallbackStrategy,
                         )
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop RETURN normal")
-                        drainQueuedPrompts(provider, systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "resume drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop CANCELLED")

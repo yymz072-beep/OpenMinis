@@ -39,6 +39,9 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.notifyInBackground(context))
     }
     var showWaitPicker by remember { mutableStateOf(false) }
+    var kernelEnabled by remember {
+        mutableStateOf(com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context))
+    }
 
     SettingsScaffold(title = stringResource(R.string.settings_agent_tools), onBack = onBack) {
         SettingsSection(footer = stringResource(R.string.agent_tools_browser_footer)) {
@@ -109,6 +112,29 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                         androidx.compose.material3.Text(stringResource(R.string.user_ask_cancel))
                     }
                 },
+            )
+        }
+        // [T-cchaha-kernel] Drive chats through the bundled cc-haha kernel.
+        // The kernel is a full [CC] agent (its own Bash / Read / Write / Edit /
+        // Glob / Grep / Task / TodoWrite loop) running against this device's
+        // sandbox. Turn it on to get [CC]-style autonomous runs, plan mode and
+        // CLAUDE.md project behaviour; turn it off to get Minis' own loop, with
+        // its device tools (calendar, photos, browser, memory) and skills.
+        // Either way history, persistence, stop and retry are Minis'.
+        SettingsSection(
+            footer = "开启后，每一轮对话都由 APK 内置的 cc-haha 内核驱动：它自带 Bash / 读写 / 检索 / " +
+                "子代理 / 计划模式等 [CC] 工具，在自己的多轮循环里执行，最终只把结果交回。\n\n" +
+                "代价：内核不认识 Minis 的设备工具（日历、相册、浏览器、记忆、技能），" +
+                "这些能力在开启期间不可用。关闭即恢复。"
+        ) {
+            SettingsSwitchRow(
+                title = "cc-haha 内核驱动对话",
+                checked = kernelEnabled,
+                onCheckedChange = {
+                    kernelEnabled = it
+                    com.openminis.app.provider.cchaha.KernelSettings.setEnabled(context, it)
+                },
+                showDivider = false,
             )
         }
         // [T-android-subagent-settings-parity] The agents switch is NOT here.

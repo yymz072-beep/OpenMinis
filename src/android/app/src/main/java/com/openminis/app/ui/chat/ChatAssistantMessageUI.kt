@@ -1142,6 +1142,35 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     // streaming: while tokens arrive the text keeps changing and chunking it
     // on every one would cost what the tail window saves.
     val canOpenFull = !isStreaming
+
+    // [T-bing-translate] 自动翻译：思考块一结束就请求一份 Bing 译文，到了直接
+    // 显示（按钮仍可切回原文）。只在块停止流式之后触发——翻译半截的思考没有
+    // 意义，也会把请求打得乱七八糟。
+    val autoTranslate = remember(block.id) {
+        com.openminis.app.provider.thinking.ThinkingTranslationSettings.autoTranslate(context)
+    }
+    LaunchedEffect(block.id, canOpenFull, translated != null) {
+        if (!canOpenFull) return@LaunchedEffect
+        if (block.content.isBlank()) return@LaunchedEffect
+        if (translated != null) {
+            showTranslation = true
+            return@LaunchedEffect
+        }
+        if (!autoTranslate) return@LaunchedEffect
+        if (com.openminis.app.provider.thinking.ThinkingTranslationState.isBusy(block.id)) {
+            return@LaunchedEffect
+        }
+        com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, true)
+        val out = com.openminis.app.provider.thinking.BingTranslator.translate(
+            block.content,
+            com.openminis.app.provider.thinking.BingTranslator.targetLanguage(context),
+        )
+        com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, false)
+        if (out != null) {
+            com.openminis.app.provider.thinking.ThinkingTranslationState.put(block.id, out)
+            showTranslation = true
+        }
+    }
     var showFullContent by remember(block.id) { mutableStateOf(false) }
 
     Column(

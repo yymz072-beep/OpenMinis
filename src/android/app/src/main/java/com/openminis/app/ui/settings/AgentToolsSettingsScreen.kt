@@ -39,6 +39,12 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.notifyInBackground(context))
     }
     var showWaitPicker by remember { mutableStateOf(false) }
+    var autoTranslate by remember {
+        mutableStateOf(
+            com.openminis.app.provider.thinking.ThinkingTranslationSettings
+                .autoTranslate(context)
+        )
+    }
 
     SettingsScaffold(title = stringResource(R.string.settings_agent_tools), onBack = onBack) {
         SettingsSection(footer = stringResource(R.string.agent_tools_browser_footer)) {
@@ -132,6 +138,22 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
             SettingsValueRow(
                 title = "对话引擎",
                 value = "cc-haha 内核",
+                showDivider = false,
+            )
+        }
+        // [T-bing-translate] 思考翻译：默认自动，翻译用 Bing，不经过模型。
+        SettingsSection(
+            footer = "思考块结束后自动翻一份译文并显示，原文随时可从块头的按钮切回。" +
+                "翻译走 Bing 的公开页面接口，不消耗你自己的模型额度，也不经过对话引擎。"
+        ) {
+            SettingsSwitchRow(
+                title = "自动翻译思考过程",
+                checked = autoTranslate,
+                onCheckedChange = {
+                    autoTranslate = it
+                    com.openminis.app.provider.thinking.ThinkingTranslationSettings
+                        .setAutoTranslate(context, it)
+                },
                 showDivider = false,
             )
         }

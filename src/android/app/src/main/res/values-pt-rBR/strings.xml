@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Falha no reparo — tente ativar pelas Configurações</string>
     <string name="a11y_repair_footer_shizuku">O Android revoga a permissão de acessibilidade sempre que um app é encerrado à força e não a restaura automaticamente. O Shizuku pode gravá-la de volta diretamente.</string>
     <string name="a11y_repair_footer_manual">O Android revoga a permissão de acessibilidade sempre que um app é encerrado à força e não a restaura automaticamente. Instale e autorize o Shizuku para que, no futuro, o reparo seja feito com um único toque.</string>
-    <string name="bg_service_notification_title">Agente Minis ativo</string>
+    <string name="bg_service_notification_title">Agente cc Minis ativo</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tarefa concluída</string>
     <string name="bg_service_notification_text_completed">%1$s | Concluída em %2$s</string>

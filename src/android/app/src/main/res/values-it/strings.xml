@@ -132,7 +132,7 @@
     <string name="a11y_repair_failed">Riparazione non riuscita: prova ad attivarla nelle Impostazioni</string>
     <string name="a11y_repair_footer_shizuku">Android rimuove l\'autorizzazione di accessibilità ogni volta che un\'app viene interrotta forzatamente e non la ripristina in automatico. Shizuku può riscriverla direttamente.</string>
     <string name="a11y_repair_footer_manual">Android rimuove l\'autorizzazione di accessibilità ogni volta che un\'app viene interrotta forzatamente e non la ripristina in automatico. Installa e autorizza Shizuku per ripararla con un tocco in futuro.</string>
-    <string name="bg_service_notification_title">Agente Minis attivo</string>
+    <string name="bg_service_notification_title">Agente cc Minis attivo</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">Attività completata</string>

@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Échec de la réparation — activez-la dans les Réglages</string>
     <string name="a11y_repair_footer_shizuku">Android supprime l’autorisation d’accessibilité chaque fois qu’une application est arrêtée de force, et ne la rétablit pas automatiquement. Shizuku peut la réécrire directement.</string>
     <string name="a11y_repair_footer_manual">Android supprime l’autorisation d’accessibilité chaque fois qu’une application est arrêtée de force, et ne la rétablit pas automatiquement. Installez et autorisez Shizuku pour réparer en un geste à l’avenir.</string>
-    <string name="bg_service_notification_title">Minis Agent actif</string>
+    <string name="bg_service_notification_title">cc Minis Agent actif</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tâche terminée</string>
     <string name="bg_service_notification_text_completed">%1$s | Terminé en %2$s</string>

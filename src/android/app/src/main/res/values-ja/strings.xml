@@ -121,7 +121,7 @@
     <string name="a11y_repair_failed">復元に失敗しました — 設定から有効にしてください</string>
     <string name="a11y_repair_footer_shizuku">Android はアプリが強制停止されるたびにユーザー補助の許可を削除し、自動的には復元しません。Shizuku は直接書き戻せます。</string>
     <string name="a11y_repair_footer_manual">Android はアプリが強制停止されるたびにユーザー補助の許可を削除し、自動的には復元しません。Shizuku を導入すると次回からワンタップで復元できます。</string>
-    <string name="bg_service_notification_title">Minis Agent 実行中</string>
+    <string name="bg_service_notification_title">cc Minis Agent 実行中</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">タスク完了</string>
     <string name="bg_service_notification_text_completed">%1$s | %2$s で完了</string>

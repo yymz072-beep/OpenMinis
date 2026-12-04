@@ -121,7 +121,7 @@
     <string name="a11y_repair_failed">ซ่อมแซมไม่สำเร็จ — ลองเปิดใช้ผ่านการตั้งค่า</string>
     <string name="a11y_repair_footer_shizuku">Android จะเพิกถอนสิทธิ์การช่วยเหลือพิเศษทุกครั้งที่แอปถูกบังคับหยุด และไม่คืนค่าให้อัตโนมัติ Shizuku สามารถเขียนสิทธิ์นี้กลับได้โดยตรง</string>
     <string name="a11y_repair_footer_manual">Android จะเพิกถอนสิทธิ์การช่วยเหลือพิเศษทุกครั้งที่แอปถูกบังคับหยุด และไม่คืนค่าให้อัตโนมัติ ติดตั้งและอนุญาต Shizuku เพื่อให้การซ่อมแซมในอนาคตทำได้ด้วยการแตะเพียงครั้งเดียว</string>
-    <string name="bg_service_notification_title">Minis Agent กำลังทำงาน</string>
+    <string name="bg_service_notification_title">cc Minis Agent กำลังทำงาน</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">งานเสร็จสิ้น</string>
     <string name="bg_service_notification_text_completed">%1$s | เสร็จสิ้นใน %2$s</string>

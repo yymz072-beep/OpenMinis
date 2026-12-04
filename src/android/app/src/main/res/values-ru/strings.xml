@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Не удалось восстановить — включите в настройках</string>
     <string name="a11y_repair_footer_shizuku">Android удаляет разрешение специальных возможностей при каждой принудительной остановке приложения и не восстанавливает его автоматически. Shizuku может записать его напрямую.</string>
     <string name="a11y_repair_footer_manual">Android удаляет разрешение специальных возможностей при каждой принудительной остановке приложения и не восстанавливает его автоматически. Установите и авторизуйте Shizuku, чтобы восстанавливать одним касанием.</string>
-    <string name="bg_service_notification_title">Agent Minis активен</string>
+    <string name="bg_service_notification_title">Agent cc Minis активен</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Задача выполнена</string>
     <string name="bg_service_notification_text_completed">%1$s | Выполнено за %2$s</string>

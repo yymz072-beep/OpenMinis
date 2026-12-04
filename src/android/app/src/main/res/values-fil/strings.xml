@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Nabigo ang pag-aayos — subukang i-enable sa Mga Setting</string>
     <string name="a11y_repair_footer_shizuku">Inaalis ng Android ang pahintulot sa accessibility tuwing puwersahang ihinto ang isang app, at hindi ito awtomatikong naibabalik. Maisusulat itong muli ng Shizuku nang direkta.</string>
     <string name="a11y_repair_footer_manual">Inaalis ng Android ang pahintulot sa accessibility tuwing puwersahang ihinto ang isang app, at hindi ito awtomatikong naibabalik. I-install at bigyan ng awtorisasyon ang Shizuku para sa hinaharap ay isang tap na lang ang pag-aayos.</string>
-    <string name="bg_service_notification_title">Aktibo ang Minis Agent</string>
+    <string name="bg_service_notification_title">Aktibo ang cc Minis Agent</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tapos na ang gawain</string>
     <string name="bg_service_notification_text_completed">%1$s | Natapos sa %2$s</string>

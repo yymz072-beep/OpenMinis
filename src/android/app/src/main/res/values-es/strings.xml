@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Falló la reparación: intenta activarlo en Ajustes</string>
     <string name="a11y_repair_footer_shizuku">Android quita el permiso de accesibilidad cada vez que se fuerza la detención de una app, y no lo restaura automáticamente. Shizuku puede volver a escribirlo directamente.</string>
     <string name="a11y_repair_footer_manual">Android quita el permiso de accesibilidad cada vez que se fuerza la detención de una app, y no lo restaura automáticamente. Instala y autoriza Shizuku para repararlo con un toque en el futuro.</string>
-    <string name="bg_service_notification_title">Agent Minis activo</string>
+    <string name="bg_service_notification_title">Agent cc Minis activo</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tarea completada</string>
     <string name="bg_service_notification_text_completed">%1$s | Completado en %2$s</string>

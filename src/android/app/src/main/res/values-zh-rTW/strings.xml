@@ -131,7 +131,7 @@
     <string name="a11y_repair_failed">修復失敗——請嘗試在「設定」中啟用</string>
     <string name="a11y_repair_footer_shizuku">只要應用程式被強制停止，Android 就會移除無障礙授權，且不會自動還原。Shizuku 可以直接把它寫回去。</string>
     <string name="a11y_repair_footer_manual">只要應用程式被強制停止，Android 就會移除無障礙授權，且不會自動還原。安裝並授權 Shizuku，日後即可一鍵修復。</string>
-    <string name="bg_service_notification_title">Minis Agent 執行中</string>
+    <string name="bg_service_notification_title">cc Minis Agent 執行中</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">工作已完成</string>

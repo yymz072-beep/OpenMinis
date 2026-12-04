@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Naprawa nie powiodła się — spróbuj włączyć w Ustawieniach</string>
     <string name="a11y_repair_footer_shizuku">Android cofa uprawnienie do ułatwień dostępu przy każdym wymuszonym zatrzymaniu aplikacji i nie przywraca go automatycznie. Shizuku może zapisać je z powrotem bezpośrednio.</string>
     <string name="a11y_repair_footer_manual">Android cofa uprawnienie do ułatwień dostępu przy każdym wymuszonym zatrzymaniu aplikacji i nie przywraca go automatycznie. Zainstaluj i autoryzuj Shizuku, aby w przyszłości naprawiać to jednym dotknięciem.</string>
-    <string name="bg_service_notification_title">Agent Minis działa</string>
+    <string name="bg_service_notification_title">Agent cc Minis działa</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Zadanie ukończone</string>
     <string name="bg_service_notification_text_completed">%1$s | Ukończono w %2$s</string>

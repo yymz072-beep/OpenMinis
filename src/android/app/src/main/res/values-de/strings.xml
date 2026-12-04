@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Reparatur fehlgeschlagen – bitte in den Einstellungen aktivieren</string>
     <string name="a11y_repair_footer_shizuku">Android entfernt die Bedienungshilfen-Berechtigung, sobald eine App zwangsweise beendet wird, und stellt sie nicht automatisch wieder her. Shizuku kann sie direkt zurückschreiben.</string>
     <string name="a11y_repair_footer_manual">Android entfernt die Bedienungshilfen-Berechtigung, sobald eine App zwangsweise beendet wird, und stellt sie nicht automatisch wieder her. Mit Shizuku geht das künftig mit einem Tipp.</string>
-    <string name="bg_service_notification_title">Minis Agent aktiv</string>
+    <string name="bg_service_notification_title">cc Minis Agent aktiv</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Aufgabe abgeschlossen</string>
     <string name="bg_service_notification_text_completed">%1$s | Abgeschlossen in %2$s</string>

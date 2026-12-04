@@ -132,7 +132,7 @@
     <string name="a11y_repair_failed">Herstellen mislukt — probeer het in te schakelen via Instellingen</string>
     <string name="a11y_repair_footer_shizuku">Android verwijdert de toegankelijkheidstoestemming telkens als een app geforceerd wordt gestopt en herstelt die niet automatisch. Shizuku kan hem direct terugzetten.</string>
     <string name="a11y_repair_footer_manual">Android verwijdert de toegankelijkheidstoestemming telkens als een app geforceerd wordt gestopt en herstelt die niet automatisch. Installeer en autoriseer Shizuku om dit in de toekomst met één tik te herstellen.</string>
-    <string name="bg_service_notification_title">Minis-agent actief</string>
+    <string name="bg_service_notification_title">cc Minis-agent actief</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">Taak voltooid</string>

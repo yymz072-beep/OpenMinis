@@ -132,7 +132,7 @@
     <string name="a11y_repair_failed">Oprava selhala – zkus ho zapnout v Nastavení</string>
     <string name="a11y_repair_footer_shizuku">Android odebere oprávnění přístupnosti pokaždé, když je aplikace vynuceně zastavena, a automaticky ho neobnoví. Shizuku ho může zapsat zpět přímo.</string>
     <string name="a11y_repair_footer_manual">Android odebere oprávnění přístupnosti pokaždé, když je aplikace vynuceně zastavena, a automaticky ho neobnoví. Nainstaluj a autorizuj Shizuku, abys to příště opravil(a) jedním klepnutím.</string>
-    <string name="bg_service_notification_title">Agent Minis je aktivní</string>
+    <string name="bg_service_notification_title">Agent cc Minis je aktivní</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">Úloha dokončena</string>

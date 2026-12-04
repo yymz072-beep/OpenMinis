@@ -132,7 +132,7 @@
     <string name="a11y_repair_failed">A javítás sikertelen – próbáld bekapcsolni a Beállításokban</string>
     <string name="a11y_repair_footer_shizuku">Az Android visszavonja a kisegítő lehetőségek engedélyét, valahányszor egy appot kényszerítetten leállítanak, és nem állítja vissza automatikusan. A Shizuku közvetlenül vissza tudja írni.</string>
     <string name="a11y_repair_footer_manual">Az Android visszavonja a kisegítő lehetőségek engedélyét, valahányszor egy appot kényszerítetten leállítanak, és nem állítja vissza automatikusan. Telepítsd és engedélyezd a Shizukut, hogy ezt a jövőben egy koppintással javíthasd.</string>
-    <string name="bg_service_notification_title">A Minis ügynök aktív</string>
+    <string name="bg_service_notification_title">A cc Minis ügynök aktív</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">A feladat befejeződött</string>

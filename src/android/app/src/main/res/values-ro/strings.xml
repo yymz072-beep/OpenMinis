@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Repararea a eșuat — încearcă să o activezi din Setări</string>
     <string name="a11y_repair_footer_shizuku">Android revocă permisiunea de accesibilitate ori de câte ori o aplicație este oprită forțat și nu o restabilește automat. Shizuku o poate scrie înapoi direct.</string>
     <string name="a11y_repair_footer_manual">Android revocă permisiunea de accesibilitate ori de câte ori o aplicație este oprită forțat și nu o restabilește automat. Instalează și autorizează Shizuku pentru ca pe viitor repararea să fie la o singură atingere.</string>
-    <string name="bg_service_notification_title">Agentul Minis este activ</string>
+    <string name="bg_service_notification_title">Agentul cc Minis este activ</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Sarcină finalizată</string>
     <string name="bg_service_notification_text_completed">%1$s | Finalizat în %2$s</string>

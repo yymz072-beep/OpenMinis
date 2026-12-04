@@ -125,7 +125,7 @@
     <string name="a11y_repair_failed">Perbaikan gagal — coba aktifkan melalui Pengaturan</string>
     <string name="a11y_repair_footer_shizuku">Android mencabut izin aksesibilitas setiap kali sebuah aplikasi dihentikan paksa, dan tidak memulihkannya secara otomatis. Shizuku dapat menuliskannya kembali secara langsung.</string>
     <string name="a11y_repair_footer_manual">Android mencabut izin aksesibilitas setiap kali sebuah aplikasi dihentikan paksa, dan tidak memulihkannya secara otomatis. Pasang dan otorisasi Shizuku agar ke depannya perbaikan cukup dilakukan dengan satu ketukan.</string>
-    <string name="bg_service_notification_title">Agen Minis Aktif</string>
+    <string name="bg_service_notification_title">Agen cc Minis Aktif</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tugas selesai</string>
     <string name="bg_service_notification_text_completed">%1$s | Selesai dalam %2$s</string>

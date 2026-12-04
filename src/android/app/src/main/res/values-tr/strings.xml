@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Onarım başarısız — Ayarlar\'dan etkinleştirmeyi deneyin</string>
     <string name="a11y_repair_footer_shizuku">Android, bir uygulama zorla durdurulduğunda erişilebilirlik iznini kaldırır ve otomatik olarak geri yüklemez. Shizuku bu izni doğrudan geri yazabilir.</string>
     <string name="a11y_repair_footer_manual">Android, bir uygulama zorla durdurulduğunda erişilebilirlik iznini kaldırır ve otomatik olarak geri yüklemez. İleride tek dokunuşla onarabilmek için Shizuku\'yu kurup yetkilendirin.</string>
-    <string name="bg_service_notification_title">Minis Agent Etkin</string>
+    <string name="bg_service_notification_title">cc Minis Agent Etkin</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Görev tamamlandı</string>
     <string name="bg_service_notification_text_completed">%1$s | %2$s içinde tamamlandı</string>

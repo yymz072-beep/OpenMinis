@@ -131,7 +131,7 @@
     <string name="a11y_repair_failed">恢复失败——请到系统设置中开启</string>
     <string name="a11y_repair_footer_shizuku">每次应用被强行停止，Android 都会移除无障碍授权，且不会自动恢复。Shizuku 可以直接写回该授权。</string>
     <string name="a11y_repair_footer_manual">每次应用被强行停止，Android 都会移除无障碍授权，且不会自动恢复。安装并授权 Shizuku 后，今后可一键恢复。</string>
-    <string name="bg_service_notification_title">Minis Agent 运行中</string>
+    <string name="bg_service_notification_title">cc Minis Agent 运行中</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_text_running">%1$s | %2$s</string>
     <string name="bg_service_notification_title_completed">任务已完成</string>

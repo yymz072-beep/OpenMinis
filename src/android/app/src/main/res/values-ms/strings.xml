@@ -120,7 +120,7 @@
     <string name="a11y_repair_failed">Pembaikan gagal — cuba dayakan melalui Tetapan</string>
     <string name="a11y_repair_footer_shizuku">Android menarik balik kebenaran kebolehaksesan setiap kali sesebuah aplikasi dihentikan paksa, dan tidak memulihkannya secara automatik. Shizuku boleh menulisnya semula secara terus.</string>
     <string name="a11y_repair_footer_manual">Android menarik balik kebenaran kebolehaksesan setiap kali sesebuah aplikasi dihentikan paksa, dan tidak memulihkannya secara automatik. Pasang dan berikan kebenaran kepada Shizuku supaya pembaikan pada masa hadapan hanya memerlukan satu ketikan.</string>
-    <string name="bg_service_notification_title">Ejen Minis Aktif</string>
+    <string name="bg_service_notification_title">Ejen cc Minis Aktif</string>
     <string name="bg_service_notification_text">%1$s | %2$s | %3$s</string>
     <string name="bg_service_notification_title_completed">Tugasan selesai</string>
     <string name="bg_service_notification_text_completed">%1$s | Selesai dalam %2$s</string>

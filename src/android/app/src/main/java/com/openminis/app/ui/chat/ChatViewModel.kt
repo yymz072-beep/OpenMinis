@@ -9424,13 +9424,38 @@ class ChatViewModel(
      * passed alongside are simply ignored by it.
      */
     private fun kernelOr(base: LLMProvider): LLMProvider {
-        if (!com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context)) return base
-        val sid = activeSessionId.ifEmpty { sessionId }
-        return com.openminis.app.provider.cchaha.CchahaKernelProvider(
-            context = context,
-            model = currentModel ?: base.model,
-            sessionId = sid,
-            workspaceSessionId = sid,
+        val effective: LLMProvider =
+            if (com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context)) {
+                val sid = activeSessionId.ifEmpty { sessionId }
+                com.openminis.app.provider.cchaha.CchahaKernelProvider(
+                    context = context,
+                    model = currentModel ?: base.model,
+                    sessionId = sid,
+                    workspaceSessionId = sid,
+                )
+            } else {
+                base
+            }
+
+        // [T-thinking-translate] Wrap LAST so it sits above whichever backend
+        // is in use: the kernel and Minis' own loop both emit ThinkingDelta,
+        // and both get the same treatment.
+        if (!com.openminis.app.provider.thinking.ThinkingTranslator.isEnabled(context)) {
+            return effective
+        }
+        return com.openminis.app.provider.thinking.TranslatingThinkingProvider(
+            delegate = effective,
+            // Translate through the REAL provider, never `effective`: when the
+            // kernel is the backend, asking it to translate would start a
+            // second kernel turn (and a second process).
+            translate = { text ->
+                com.openminis.app.provider.thinking.ThinkingTranslator.translate(
+                    provider = base,
+                    text = text,
+                    targetLanguage = com.openminis.app.provider.thinking.ThinkingTranslator
+                        .targetLanguage(context),
+                )
+            },
         )
     }
 

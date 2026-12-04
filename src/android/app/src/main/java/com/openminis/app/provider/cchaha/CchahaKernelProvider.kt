@@ -149,6 +149,9 @@ class CchahaKernelProvider(
                                 text.append(ev.markdown)
                                 trySend(LLMStreamChunk.Text(ev.markdown))
                             }
+                            is KernelEvent.Thinking -> {
+                                trySend(LLMStreamChunk.ThinkingDelta(ev.text))
+                            }
                             is KernelEvent.Usage -> trySend(LLMStreamChunk.Usage(ev.usage))
                             is KernelEvent.Failure -> {
                                 trySend(LLMStreamChunk.Text("\n\n⚠️ ${ev.message}\n"))
@@ -236,6 +239,9 @@ sealed class KernelEvent {
     /** A tool call / result, pre-rendered as a transcript line. */
     data class Progress(val markdown: String) : KernelEvent()
 
+    /** The model's reasoning for this step. */
+    data class Thinking(val text: String) : KernelEvent()
+
     data class Usage(val usage: LLMUsage) : KernelEvent()
 
     data class Failure(val message: String) : KernelEvent()
@@ -289,10 +295,11 @@ object KernelEventParser {
                     if (text.isNotEmpty()) out.add(KernelEvent.AssistantText(text))
                 }
                 "thinking" -> {
+                    // Emitted whole: this becomes a real thinking block in the
+                    // chat, so the translation wrapper can see it and the fold
+                    // UI can render it like any other reasoning.
                     val t = block.optString("thinking")
-                    if (t.isNotEmpty()) {
-                        out.add(KernelEvent.Progress("\n> 💭 ${oneLine(t, 140)}\n"))
-                    }
+                    if (t.isNotEmpty()) out.add(KernelEvent.Thinking(t))
                 }
                 "tool_use" -> {
                     val name = block.optString("name", "tool")

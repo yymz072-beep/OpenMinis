@@ -42,6 +42,9 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
     var kernelEnabled by remember {
         mutableStateOf(com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context))
     }
+    var thinkingTranslate by remember {
+        mutableStateOf(com.openminis.app.provider.thinking.ThinkingTranslator.isEnabled(context))
+    }
 
     SettingsScaffold(title = stringResource(R.string.settings_agent_tools), onBack = onBack) {
         SettingsSection(footer = stringResource(R.string.agent_tools_browser_footer)) {
@@ -133,6 +136,25 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                 onCheckedChange = {
                     kernelEnabled = it
                     com.openminis.app.provider.cchaha.KernelSettings.setEnabled(context, it)
+                },
+                showDivider = false,
+            )
+        }
+        // [T-thinking-translate] Same idea as DeepSeek's client: the reasoning
+        // streams in the model's working language (usually English) and the
+        // finished block gets its translation appended. One extra request per
+        // thinking block, made through the chat's own model after the block
+        // ends — the stream itself is never delayed.
+        SettingsSection(
+            footer = "开启后，思考内容会在该思考块结束后自动追加一份译文（用你当前对话的模型翻译，" +
+                "不走内核，也不额外收费）。原文保留在上面。流式输出期间不翻译，所以不影响响应速度。"
+        ) {
+            SettingsSwitchRow(
+                title = "翻译思考过程",
+                checked = thinkingTranslate,
+                onCheckedChange = {
+                    thinkingTranslate = it
+                    com.openminis.app.provider.thinking.ThinkingTranslator.setEnabled(context, it)
                 },
                 showDivider = false,
             )

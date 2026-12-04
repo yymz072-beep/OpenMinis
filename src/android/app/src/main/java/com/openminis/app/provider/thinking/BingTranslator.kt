@@ -139,16 +139,22 @@ object BingTranslator {
         val url = "$BASE/ttranslatev3?isVertical=1&IG=${s.ig}&IID=${s.iid}.${System.currentTimeMillis()}"
         val json = httpPost(url, body) ?: return null
 
-        // [{"translations":[{"text":"…"}]}]  /  errors are either HTTP failure or
-        // a JSON body with "statusCode": 4xx.
-        if (!json.contains("\"translations\"")) {
-            Log.w(TAG, "no translations in response: ${json.take(120)}")
-            return null
+        // [{"translations":[{"text":"…","to":"zh-Hans","transliteration":{…}}]}]
+        //
+        // Parsed as JSON, not with a regex. A regex that looks for `"text":"…"}`
+        // cannot tell the sentence from the transliteration block that follows
+        // it, so it swallowed `,"to":"zh-Hans","transliteration":{"text":"Méiyǒu…`
+        // straight into the transcript (reported as "翻译多了一段话").
+        return try {
+            val arr = org.json.JSONArray(json)
+            val first = arr.optJSONObject(0) ?: return null
+            val translations = first.optJSONArray("translations") ?: return null
+            val item = translations.optJSONObject(0) ?: return null
+            item.optString("text").takeIf { it.isNotBlank() }
+        } catch (t: Throwable) {
+            Log.w(TAG, "response is not JSON: ${json.take(120)}")
+            null
         }
-        return Regex("\"translations\":\\[\\{\"text\":\"(.*?)\"\\}").find(json)
-            ?.groupValues?.get(1)
-            ?.replace("\\\"", "\"")
-            ?.replace("\\n", "\n")
     }
 
     // ── HTTP: cancellable, so "停止翻译" really stops the socket ────────────

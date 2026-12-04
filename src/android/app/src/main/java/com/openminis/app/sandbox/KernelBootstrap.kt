@@ -39,8 +39,10 @@ object KernelBootstrap {
 
     private const val TAG = "KernelBootstrap"
 
-    /** Asset path inside the APK. */
-    private const val ASSET = "cchaha/cchaha-kernel.tar.gz"
+    /** Asset path inside the APK. AAPT2 gunzips `.tar.gz` at build time, so the
+     *  packaged entry is usually `cchaha-kernel.tar`; [openAsset] tries both. */
+    private const val ASSET_GZ = "cchaha/cchaha-kernel.tar.gz"
+    private const val ASSET_TAR = "cchaha/cchaha-kernel.tar"
 
     /** Bump when the bundled kernel/bun changes. */
     private const val KERNEL_REV = 1
@@ -126,9 +128,21 @@ object KernelBootstrap {
             error("cannot create ${staging.absolutePath}")
         }
 
-        appContext.assets.open(ASSET).use { raw ->
-            GZIPInputStream(raw, 64 * 1024).use { gz ->
-                extractTar(gz, staging)
+        // AAPT2 rewrites `*.tar.gz` to `*.tar` and gunzips it at build time, so
+        // the packaged asset is usually a plain tar. Sniff the gzip magic
+        // instead of trusting the name: whichever form ships, this works.
+        val assetStream = openAsset(appContext)
+        java.io.BufferedInputStream(assetStream, 64 * 1024).use { raw ->
+            raw.mark(4)
+            val b0 = raw.read()
+            val b1 = raw.read()
+            raw.reset()
+            val gzipped = b0 == 0x1f && b1 == 0x8b
+            Log.i(TAG, "kernel asset gzip=${gzipped}")
+            if (gzipped) {
+                GZIPInputStream(raw, 64 * 1024).use { gz -> extractTar(gz, staging) }
+            } else {
+                extractTar(raw, staging)
             }
         }
 
@@ -160,6 +174,19 @@ object KernelBootstrap {
             "Kernel unpacked in ${System.currentTimeMillis() - started} ms: " +
                 "${File(target, BUN).length()} B bun, kernel at ${File(target, KERNEL_DIR).absolutePath}"
         )
+    }
+
+    /** Open whichever archive form AAPT2 left in the APK. */
+    private fun openAsset(context: Context): InputStream {
+        val missing = ArrayList<String>()
+        for (name in listOf(ASSET_GZ, ASSET_TAR)) {
+            try {
+                return context.assets.open(name)
+            } catch (_: java.io.FileNotFoundException) {
+                missing.add(name)
+            }
+        }
+        error("kernel asset not found in APK (tried ${missing.joinToString()})")
     }
 
     // ── POSIX tar extraction ─────────────────────────────────────────────

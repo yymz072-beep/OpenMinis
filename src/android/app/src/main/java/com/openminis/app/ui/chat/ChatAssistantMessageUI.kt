@@ -1110,7 +1110,18 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         if (shouldAutoCollapseThinking(isStreaming, userIntent)) expanded = false
     }
     val thinkingBlue = Color(0xFF007AFF)
-    val charCount = block.content.length
+    // [T-bing-translate] The block can be shown in its original language or
+    // through a Bing translation. The translation lives outside the message
+    // model (ThinkingTranslationState), so folding, scrolling or reopening the
+    // chat never re-hits the network and nothing is written into history.
+    val translations by com.openminis.app.provider.thinking.ThinkingTranslationState
+        .byBlock.collectAsState()
+    val busyIds by com.openminis.app.provider.thinking.ThinkingTranslationState
+        .busy.collectAsState()
+    val translated = translations[block.id]
+    var showTranslation by remember(block.id) { mutableStateOf(false) }
+    val displaySource = if (showTranslation && translated != null) translated else block.content
+    val charCount = displaySource.length
     val charLabel = when {
         charCount >= 1000 -> "${charCount / 1000}K"
         else -> "$charCount"
@@ -1212,6 +1223,51 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 color = thinkingBlue,
             )
             Spacer(modifier = Modifier.weight(1f))
+            // [T-bing-translate] 翻译按钮，就在思考块头上，和 DeepSeek 官方一样。
+            // 点一下用 Bing 翻，再点一下在原文/译文之间切换。翻译只在按下时
+            // 发生，不隐藏在设置里，也不花你自己的模型额度。
+            if (canOpenFull && block.content.isNotBlank()) {
+                val translating = block.id in busyIds
+                val scope = rememberCoroutineScope()
+                Text(
+                    text = when {
+                        translating -> "翻译中…"
+                        showTranslation -> "原文"
+                        translated != null -> "译文"
+                        else -> "翻译"
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = thinkingBlue,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(enabled = !translating) {
+                            if (translated != null) {
+                                showTranslation = !showTranslation
+                            } else {
+                                scope.launch {
+                                    com.openminis.app.provider.thinking.ThinkingTranslationState
+                                        .setBusy(block.id, true)
+                                    val out = com.openminis.app.provider.thinking.BingTranslator
+                                        .translate(
+                                            block.content,
+                                            com.openminis.app.provider.thinking.BingTranslator
+                                                .targetLanguage(context),
+                                        )
+                                    com.openminis.app.provider.thinking.ThinkingTranslationState
+                                        .setBusy(block.id, false)
+                                    if (out != null) {
+                                        com.openminis.app.provider.thinking.ThinkingTranslationState
+                                            .put(block.id, out)
+                                        showTranslation = true
+                                    }
+                                }
+                            }
+                        }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
             if (charCount > 0) {
                 Text(
                     text = charLabel,
@@ -1255,15 +1311,15 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             // the cost is O(window) not O(total). Snap the cut to the next
             // newline (within 200 chars) so we don't start mid-line.
             val isTruncated = charCount > thinkingWindowSize
-            val displayContent = remember(charCount) {
+            val displayContent = remember(charCount, showTranslation, translated) {
                 if (isTruncated) {
-                    val full = block.content
+                    val full = displaySource
                     val start = charCount - thinkingWindowSize
                     val nl = full.indexOf('\n', start)
                     if (nl in start until start + 200) full.substring(nl + 1)
                     else full.substring(start)
                 } else {
-                    block.content
+                    displaySource
                 }
             }
             // [T-android-thinking-inner-scroll] Pause auto-follow once the user
@@ -1369,7 +1425,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         // cap) the header. Only reachable once streaming has ended.
         if (showFullContent && canOpenFull) {
             ThinkingFullDialog(
-                content = block.content,
+                content = displaySource,
                 onDismiss = { showFullContent = false },
             )
         }

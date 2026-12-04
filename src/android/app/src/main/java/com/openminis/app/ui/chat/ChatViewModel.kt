@@ -9430,9 +9430,8 @@ class ChatViewModel(
         // request: every turn is handed to the kernel, which does its own
         // multi-step reasoning with its own tools and returns the result.
         //
-        // `base` is still used below as the TRANSLATOR for thinking blocks —
-        // that must stay on the real provider, otherwise asking the kernel to
-        // translate would start a second kernel turn.
+        // Thinking translation no longer goes through a model at all: it is the
+        // per-block button in the chat, which calls Bing (see BingTranslator).
         val sid = activeSessionId.ifEmpty { sessionId }
         val effective: LLMProvider = com.openminis.app.provider.cchaha.CchahaKernelProvider(
             context = context,
@@ -9441,26 +9440,7 @@ class ChatViewModel(
             workspaceSessionId = sid,
         )
 
-        // [T-thinking-translate] Wrap LAST so it sits above whichever backend
-        // is in use: the kernel and Minis' own loop both emit ThinkingDelta,
-        // and both get the same treatment.
-        if (!com.openminis.app.provider.thinking.ThinkingTranslator.isEnabled(context)) {
-            return effective
-        }
-        return com.openminis.app.provider.thinking.TranslatingThinkingProvider(
-            delegate = effective,
-            // Translate through the REAL provider, never `effective`: when the
-            // kernel is the backend, asking it to translate would start a
-            // second kernel turn (and a second process).
-            translate = { text ->
-                com.openminis.app.provider.thinking.ThinkingTranslator.translate(
-                    provider = base,
-                    text = text,
-                    targetLanguage = com.openminis.app.provider.thinking.ThinkingTranslator
-                        .targetLanguage(context),
-                )
-            },
-        )
+        return effective
     }
 
     private fun rebuildProviderIfEdited() {

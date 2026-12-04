@@ -81,7 +81,7 @@ object BingTranslator {
                 .build()
         ).execute()
 
-        page.use { resp ->
+        return page.use { resp ->
             if (!resp.isSuccessful) return null
             val html = resp.body?.string().orEmpty()
 

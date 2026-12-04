@@ -26,7 +26,7 @@ jobs:
           tool-cache: false
           large-packages: true
           docker-images: true
-          swap-storage: true
+          swap-storage: false     # keep swap: Kotlin compilation needs headroom
 
       - name: Checkout
         uses: actions/checkout@v4

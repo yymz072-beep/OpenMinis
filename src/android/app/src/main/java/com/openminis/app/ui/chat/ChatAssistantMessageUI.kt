@@ -1149,27 +1149,44 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     val autoTranslate = remember(block.id) {
         com.openminis.app.provider.thinking.ThinkingTranslationSettings.autoTranslate(context)
     }
-    LaunchedEffect(block.id, canOpenFull, translated != null) {
+    // 翻译跑在一个可取消的 Job 里：按钮按下去要能真的停下来，而不只是把
+    // 界面状态改回去。autoSuppressed 记住"用户亲手取消过"，这样取消之后
+    // 不会立刻又被自动翻译重新拉起来。
+    val translateScope = rememberCoroutineScope()
+    var translateJob by remember(block.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var translateFailed by remember(block.id) { mutableStateOf(false) }
+    var autoSuppressed by remember(block.id) { mutableStateOf(false) }
+
+    fun startTranslate(text: String) {
+        if (text.isBlank() || translateJob?.isActive == true) return
+        translateFailed = false
+        translateJob = translateScope.launch {
+            com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, true)
+            try {
+                val out = com.openminis.app.provider.thinking.BingTranslator.translate(
+                    text,
+                    com.openminis.app.provider.thinking.BingTranslator.targetLanguage(context),
+                )
+                if (out != null) {
+                    com.openminis.app.provider.thinking.ThinkingTranslationState.put(block.id, out)
+                    showTranslation = true
+                } else {
+                    translateFailed = true
+                }
+            } finally {
+                com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, false)
+            }
+        }
+    }
+
+    LaunchedEffect(block.id, canOpenFull, translated != null, autoSuppressed) {
         if (!canOpenFull) return@LaunchedEffect
-        if (block.content.isBlank()) return@LaunchedEffect
         if (translated != null) {
             showTranslation = true
             return@LaunchedEffect
         }
-        if (!autoTranslate) return@LaunchedEffect
-        if (com.openminis.app.provider.thinking.ThinkingTranslationState.isBusy(block.id)) {
-            return@LaunchedEffect
-        }
-        com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, true)
-        val out = com.openminis.app.provider.thinking.BingTranslator.translate(
-            block.content,
-            com.openminis.app.provider.thinking.BingTranslator.targetLanguage(context),
-        )
-        com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, false)
-        if (out != null) {
-            com.openminis.app.provider.thinking.ThinkingTranslationState.put(block.id, out)
-            showTranslation = true
-        }
+        if (!autoTranslate || autoSuppressed) return@LaunchedEffect
+        startTranslate(block.content)
     }
     var showFullContent by remember(block.id) { mutableStateOf(false) }
 
@@ -1257,12 +1274,12 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             // 发生，不隐藏在设置里，也不花你自己的模型额度。
             if (canOpenFull && block.content.isNotBlank()) {
                 val translating = block.id in busyIds
-                val scope = rememberCoroutineScope()
                 Text(
                     text = when {
-                        translating -> "翻译中…"
+                        translating -> "停止"
                         showTranslation -> "原文"
                         translated != null -> "译文"
+                        translateFailed -> "重试"
                         else -> "翻译"
                     },
                     fontSize = 11.sp,
@@ -1270,27 +1287,15 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     color = thinkingBlue,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(enabled = !translating) {
-                            if (translated != null) {
-                                showTranslation = !showTranslation
-                            } else {
-                                scope.launch {
-                                    com.openminis.app.provider.thinking.ThinkingTranslationState
-                                        .setBusy(block.id, true)
-                                    val out = com.openminis.app.provider.thinking.BingTranslator
-                                        .translate(
-                                            block.content,
-                                            com.openminis.app.provider.thinking.BingTranslator
-                                                .targetLanguage(context),
-                                        )
-                                    com.openminis.app.provider.thinking.ThinkingTranslationState
-                                        .setBusy(block.id, false)
-                                    if (out != null) {
-                                        com.openminis.app.provider.thinking.ThinkingTranslationState
-                                            .put(block.id, out)
-                                        showTranslation = true
-                                    }
+                        .clickable {
+                            when {
+                                translating -> {
+                                    // 真的取消：中断请求，并把"别再自动重试"记下来。
+                                    translateJob?.cancel()
+                                    autoSuppressed = true
                                 }
+                                translated != null -> showTranslation = !showTranslation
+                                else -> startTranslate(block.content)
                             }
                         }
                         .padding(horizontal = 6.dp, vertical = 2.dp),

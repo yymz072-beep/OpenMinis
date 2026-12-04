@@ -9424,18 +9424,22 @@ class ChatViewModel(
      * passed alongside are simply ignored by it.
      */
     private fun kernelOr(base: LLMProvider): LLMProvider {
-        val effective: LLMProvider =
-            if (com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context)) {
-                val sid = activeSessionId.ifEmpty { sessionId }
-                com.openminis.app.provider.cchaha.CchahaKernelProvider(
-                    context = context,
-                    model = currentModel ?: base.model,
-                    sessionId = sid,
-                    workspaceSessionId = sid,
-                )
-            } else {
-                base
-            }
+        // [T-cc-only] This build has ONE engine: the bundled cc-haha kernel.
+        // Minis' own loop is still compiled in (it is the app's chat shell —
+        // history, persistence, stop, retry, queue), but it never runs a model
+        // request: every turn is handed to the kernel, which does its own
+        // multi-step reasoning with its own tools and returns the result.
+        //
+        // `base` is still used below as the TRANSLATOR for thinking blocks —
+        // that must stay on the real provider, otherwise asking the kernel to
+        // translate would start a second kernel turn.
+        val sid = activeSessionId.ifEmpty { sessionId }
+        val effective: LLMProvider = com.openminis.app.provider.cchaha.CchahaKernelProvider(
+            context = context,
+            model = currentModel ?: base.model,
+            sessionId = sid,
+            workspaceSessionId = sid,
+        )
 
         // [T-thinking-translate] Wrap LAST so it sits above whichever backend
         // is in use: the kernel and Minis' own loop both emit ThinkingDelta,
@@ -9919,7 +9923,8 @@ class ChatViewModel(
                         AppLogger.info(TAG_STREAM, "send runAgentLoop RETURN normal")
                         // Drain any prompts the user queued while this loop was running.
                         // Skipped on cancel: cancelled job won't reach here.
-                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(
+                            kernelOr(provider), systemPrompt, emptyList(), activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "send drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "send runAgentLoop CANCELLED")
@@ -10295,7 +10300,8 @@ class ChatViewModel(
                             fallbackStrategy = activeFallbackStrategy,
                         )
                         AppLogger.info(TAG_STREAM, "retryLast runAgentLoop RETURN normal")
-                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(
+                            kernelOr(provider), systemPrompt, emptyList(), activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "retryLast drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "retryLast runAgentLoop CANCELLED")
@@ -17804,7 +17810,10 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                         drainQueuedPrompts(
                             provider = kernelOr(provider),
                             systemPrompt = systemPrompt,
-                            fallbackProviders = fallbackProviders,
+                            // [T-cc-only] Empty on purpose: a fallback would
+                            // switch the turn back onto a Minis provider and
+                            // run Minis' own loop.
+                            fallbackProviders = emptyList(),
                             fallbackStrategy = activeFallbackStrategy,
                         )
                         AppLogger.info(TAG_STREAM, "resumeQueueAfterCancel drainQueuedPrompts RETURN")
@@ -18109,7 +18118,8 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                             fallbackStrategy = activeFallbackStrategy,
                         )
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop RETURN normal")
-                        drainQueuedPrompts(kernelOr(provider), systemPrompt, fallbackProviders, activeFallbackStrategy)
+                        drainQueuedPrompts(
+                            kernelOr(provider), systemPrompt, emptyList(), activeFallbackStrategy)
                         AppLogger.info(TAG_STREAM, "resume drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop CANCELLED")

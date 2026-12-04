@@ -39,9 +39,6 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.notifyInBackground(context))
     }
     var showWaitPicker by remember { mutableStateOf(false) }
-    var kernelEnabled by remember {
-        mutableStateOf(com.openminis.app.provider.cchaha.KernelSettings.isEnabled(context))
-    }
     var thinkingTranslate by remember {
         mutableStateOf(com.openminis.app.provider.thinking.ThinkingTranslator.isEnabled(context))
     }
@@ -117,26 +114,27 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                 },
             )
         }
-        // [T-cchaha-kernel] Drive chats through the bundled cc-haha kernel.
-        // The kernel is a full [CC] agent (its own Bash / Read / Write / Edit /
-        // Glob / Grep / Task / TodoWrite loop) running against this device's
-        // sandbox. Turn it on to get [CC]-style autonomous runs, plan mode and
-        // CLAUDE.md project behaviour; turn it off to get Minis' own loop, with
-        // its device tools (calendar, photos, browser, memory) and skills.
-        // Either way history, persistence, stop and retry are Minis'.
+        // [T-cc-only] No switch: this build has ONE engine.
+        //
+        // Minis' own loop is still compiled in — it is the chat shell (history,
+        // persistence, tool rows, stop, retry, queue, compaction). What is gone
+        // is the model request: every turn is handed to the kernel, which runs
+        // its own multi-step loop (Bash / Read / Write / Edit / Glob / Grep /
+        // Task / TodoWrite / plan mode) and returns the result.
+        //
+        // Device tools reach the kernel over MCP (32 of them), so a turn can
+        // still read the calendar, open the browser or send a notification.
         SettingsSection(
-            footer = "开启后，每一轮对话都由 APK 内置的 cc-haha 内核驱动：它自带 Bash / 读写 / 检索 / " +
-                "子代理 / 计划模式等 [CC] 工具，在自己的多轮循环里执行，最终只把结果交回。\n\n" +
-                "代价：内核不认识 Minis 的设备工具（日历、相册、浏览器、记忆、技能），" +
-                "这些能力在开启期间不可用。关闭即恢复。"
+            footer = "本构建只使用 cc-haha 内核，Minis 自己的 agent 循环不再执行模型请求。\n\n" +
+                "内核自带 Bash / 读写 / 检索 / 子代理 / 计划模式 / TodoWrite，在自己的多轮循环里" +
+                "把任务做完再交回结果。Minis 的设备能力（日历、相册、浏览器、通知、聊天历史、" +
+                "定时任务等 32 个工具）通过 MCP 供给内核，记忆与 SOUL 通过系统提示注入。\n\n" +
+                "仍然不同的地方：Minis 的技能目录内核不读取；工具调用显示为文字进度行而不是" +
+                "可折叠卡片；每轮冷启动 3–5 秒。"
         ) {
-            SettingsSwitchRow(
-                title = "cc-haha 内核驱动对话",
-                checked = kernelEnabled,
-                onCheckedChange = {
-                    kernelEnabled = it
-                    com.openminis.app.provider.cchaha.KernelSettings.setEnabled(context, it)
-                },
+            SettingsValueRow(
+                title = "对话引擎",
+                value = "cc-haha 内核",
                 showDivider = false,
             )
         }

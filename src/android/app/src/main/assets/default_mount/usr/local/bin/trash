@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+"""trash — Minis 的回收站。
+
+受保护文件夹里被删除的文件先放这里，到期或超出大小上限时彻底删除；在那之前
+可以放回原来的位置。
+
+这一份是 A 方案（app 侧）的实现，回收站就放在 ``/var/minis/shared/.trash``：
+沙箱内的脚本和 app 看到的是同一批文件，不需要 IPC。官方 1.16 把回收站放在
+app 私有存储、由 proot 的删除保护喂数据；那半部分没有公开源码，见 README。
+
+USAGE
+  trash delete <path>...                 # 移进回收站（相当于安全删除）
+  trash list [--batch <id>]              # 回收站里的删除记录，最新在前
+  trash status                           # 开关 / 保留天数 / 大小 / 条数
+  trash restore <batch> [--entry <id>]   # 放回原位置
+                       [--to-shared]     # 或放到 /var/minis/shared/Restored from Trash/<batch>
+  trash purge <batch> [--entry <id>]     # 彻底删除一条（或其中一个文件）
+  trash empty                            # 清空整个回收站
+  trash config                           # 只读地打印当前设置
+
+NOTES
+  恢复不会覆盖已有文件：原名被占用时，恢复出来的文件会在旁边加一个新名字，
+  回复里会说明是哪个。回收站目录本身受 Minis 的删除保护，不要往里 `rm`。
+"""
+import json
+import os
+import shutil
+import sys
+import time
+import uuid
+
+ROOT = "/var/minis/shared/.trash"
+BATCH_DIR = os.path.join(ROOT, "b")
+CONFIG = os.path.join(ROOT, "config.json")
+SHARED = "/var/minis/shared"
+
+DEFAULT_CONFIG = {
+    "enabled": True,
+    "retentionDays": 7,
+    "capMb": 512,
+    "maxCopyMb": 256,
+}
+
+
+# ── helpers ───────────────────────────────────────────────────────────────
+
+def human(n):
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024.0
+    return f"{n:.1f} GB"
+
+
+def load_config():
+    cfg = dict(DEFAULT_CONFIG)
+    try:
+        with open(CONFIG) as f:
+            cfg.update(json.load(f))
+    except Exception:
+        pass
+    return cfg
+
+
+def save_config(cfg):
+    os.makedirs(ROOT, exist_ok=True)
+    tmp = CONFIG + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, CONFIG)
+
+
+def du(path):
+    if os.path.islink(path):
+        return 0
+    if os.path.isfile(path):
+        try:
+            return os.path.getsize(path)
+        except OSError:
+            return 0
+    total = 0
+    for base, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                pass
+    return total
+
+
+def batches():
+    """Every batch manifest, newest first."""
+    out = []
+    if not os.path.isdir(BATCH_DIR):
+        return out
+    for name in os.listdir(BATCH_DIR):
+        man = os.path.join(BATCH_DIR, name, "manifest.json")
+        try:
+            with open(man) as f:
+                m = json.load(f)
+            m["_dir"] = os.path.join(BATCH_DIR, name)
+            out.append(m)
+        except Exception:
+            continue
+    out.sort(key=lambda m: m.get("at", 0), reverse=True)
+    return out
+
+
+def write_manifest(m):
+    path = os.path.join(m["_dir"], "manifest.json")
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({k: v for k, v in m.items() if not k.startswith("_")}, f,
+                  indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def total_size_and_count():
+    size, count = 0, 0
+    for m in batches():
+        for e in m.get("entries", []):
+            size += e.get("size", 0)
+            count += 1
+    return size, count
+
+
+def purge_batch(m):
+    shutil.rmtree(m["_dir"], ignore_errors=True)
+
+
+def enforce(cfg):
+    """Drop batches past retention, then oldest-first until under the cap."""
+    removed = []
+    now = time.time()
+    horizon = now - cfg["retentionDays"] * 86400
+    for m in batches():
+        if cfg["retentionDays"] > 0 and m.get("at", now) < horizon:
+            purge_batch(m)
+            removed.append(m["id"])
+
+    cap_bytes = cfg["capMb"] * 1024 * 1024
+    if cap_bytes <= 0:
+        return removed
+    size, _ = total_size_and_count()
+    for m in reversed(batches()):          # oldest first
+        if size <= cap_bytes:
+            break
+        batch_size = sum(e.get("size", 0) for e in m.get("entries", []))
+        purge_batch(m)
+        size -= batch_size
+        removed.append(m["id"])
+    return removed
+
+
+# ── commands ──────────────────────────────────────────────────────────────
+
+def cmd_delete(paths):
+    cfg = load_config()
+    if not cfg["enabled"]:
+        return fail("回收站已关闭（trash config 里 enabled=false）。没有删除任何东西。")
+
+    os.makedirs(BATCH_DIR, exist_ok=True)
+    batch_at = int(time.time() * 1000)
+    batch_id = time.strftime("%Y%m%d-%H%M%S", time.localtime()) + "-" + uuid.uuid4().hex[:6]
+    batch_dir = os.path.join(BATCH_DIR, batch_id)
+    os.makedirs(batch_dir, exist_ok=True)
+
+    manifest = {"id": batch_id, "at": batch_at, "entries": [], "_dir": batch_dir}
+    failed = []
+
+    for i, raw in enumerate(paths):
+        path = os.path.abspath(os.path.expanduser(raw))
+        if not os.path.lexists(path):
+            failed.append(f"{raw}: 不存在")
+            continue
+        size = du(path)
+        if size > cfg["maxCopyMb"] * 1024 * 1024:
+            failed.append(f"{raw}: {human(size)} 超过单个文件上限 {cfg['maxCopyMb']} MB，未移入")
+            continue
+
+        entry_id = f"e{i + 1}"
+        name = os.path.basename(path.rstrip("/")) or "root"
+        stored = os.path.join(batch_dir, entry_id + "_" + name)
+        guest = path if path.startswith("/var/minis/") else None
+        try:
+            os.rename(path, stored)          # same filesystem: instant
+            moved = "move"
+        except OSError:
+            try:
+                if os.path.isdir(path):
+                    shutil.copytree(path, stored, symlinks=True)
+                else:
+                    shutil.copy2(path, stored)
+                shutil.rmtree(path) if os.path.isdir(path) else os.unlink(path)
+                moved = "copy"
+            except Exception as exc:          # noqa: BLE001
+                failed.append(f"{raw}: {exc}")
+                continue
+
+        manifest["entries"].append({
+            "id": entry_id,
+            "name": name,
+            "kind": "dir" if os.path.isdir(stored) else "file",
+            "originalPath": path,
+            "guestPath": guest,
+            "storedName": os.path.basename(stored),
+            "size": size,
+            "how": moved,
+        })
+
+    if manifest["entries"]:
+        write_manifest(manifest)
+        enforce(cfg)
+    else:
+        shutil.rmtree(batch_dir, ignore_errors=True)
+
+    if failed and not manifest["entries"]:
+        return fail("没有移入任何文件：\n" + "\n".join(failed))
+
+    print(f"已移入回收站 {len(manifest['entries'])} 项，批次 {batch_id}。")
+    for e in manifest["entries"]:
+        print(f"  {e['id']}  {e['originalPath']}  ({human(e['size'])})")
+    if failed:
+        print("未处理：")
+        for f in failed:
+            print("  " + f)
+    print(f"恢复：trash restore {batch_id}")
+
+
+def cmd_list(args):
+    batch_filter = opt(args, "--batch")
+    out = {"batches": [], "total": 0, "size": 0}
+    for m in batches():
+        if batch_filter and m["id"] != batch_filter:
+            continue
+        out["total"] += len(m.get("entries", []))
+        out["size"] += sum(e.get("size", 0) for e in m.get("entries", []))
+        out["batches"].append({
+            "id": m["id"],
+            "at": m.get("at"),
+            "entries": [{k: e[k] for k in ("id", "name", "kind", "originalPath", "size", "how")}
+                        for e in m.get("entries", [])],
+        })
+    if opt(args, "--compact") or opt(args, "-q"):
+        print(json.dumps(out, ensure_ascii=False))
+        return
+    if not out["batches"]:
+        print("回收站是空的。")
+        return
+    for b in out["batches"]:
+        when = time.strftime("%m-%d %H:%M", time.localtime((b["at"] or 0) / 1000))
+        print(f"批次 {b['id']}  {when}")
+        for e in b["entries"]:
+            print(f"  {e['id']}  {e['originalPath']}  {human(e['size'])}  ({e['kind']})")
+    print(f"共 {out['total']} 项，{human(out['size'])}。恢复：trash restore <批次>")
+
+
+def cmd_status(_args):
+    cfg = load_config()
+    size, count = total_size_and_count()
+    b = batches()
+    print(f"回收站：{'开启' if cfg['enabled'] else '关闭'}")
+    print(f"  保留天数：{cfg['retentionDays']} 天")
+    print(f"  大小上限：{cfg['capMb']} MB（当前 {human(size)}）")
+    print(f"  单个文件可复制上限：{cfg['maxCopyMb']} MB")
+    print(f"  批次 {len(b)} 个，文件 {count} 个")
+    print(f"  位置：{ROOT}")
+
+
+def cmd_config(_args):
+    print(json.dumps(load_config(), indent=2, ensure_ascii=False))
+    print(f"# 位置：{CONFIG}")
+
+
+def target_for(e, to_shared):
+    if to_shared:
+        return os.path.join(SHARED, "Restored from Trash",
+                            e["storedName"].split("_", 1)[-1])
+    return e["originalPath"]
+
+
+def cmd_restore(args):
+    batch = positional(args, 0)
+    if not batch:
+        return fail("用法：trash restore <batch> [--entry <id>] [--to-shared]")
+    entry_filter = opt(args, "--entry")
+    to_shared = "--to-shared" in args
+
+    for m in batches():
+        if m["id"] != batch:
+            continue
+        kept, moved = [], []
+        for e in m["entries"]:
+            if entry_filter and e["id"] != entry_filter:
+                kept.append(e)
+                continue
+            stored = os.path.join(m["_dir"], e["storedName"])
+            if not os.path.lexists(stored):
+                print(f"  {e['id']}  文件已不在回收站里，跳过")
+                continue
+            if to_shared:
+                dest = os.path.join(SHARED, "Restored from Trash", e["name"])
+            else:
+                dest = e["originalPath"]
+            os.makedirs(os.path.dirname(dest) or "/", exist_ok=True)
+            if os.path.lexists(dest):
+                base, ext = os.path.splitext(dest)
+                n = 2
+                while os.path.lexists(f"{base} ({n}){ext}"):
+                    n += 1
+                renamed = f"{base} ({n}){ext}"
+                shutil.move(stored, renamed)
+                print(f"  {e['id']}  原名被占用，已恢复为 {renamed}")
+            else:
+                shutil.move(stored, dest)
+                print(f"  {e['id']}  已恢复到 {dest}")
+            moved.append(e)
+
+        m["entries"] = kept
+        if kept:
+            write_manifest(m)
+        else:
+            purge_batch(m)
+        if not moved:
+            return fail("没有恢复任何文件。")
+        return
+
+    fail(f"没有批次 {batch}")
+
+
+def cmd_purge(args):
+    batch = positional(args, 0)
+    if not batch:
+        return fail("用法：trash purge <batch> [--entry <id>]")
+    entry_filter = opt(args, "--entry")
+    for m in batches():
+        if m["id"] != batch:
+            continue
+        if entry_filter:
+            kept, gone = [], 0
+            for e in m["entries"]:
+                if e["id"] == entry_filter:
+                    try:
+                        p = os.path.join(m["_dir"], e["storedName"])
+                        shutil.rmtree(p) if os.path.isdir(p) else os.unlink(p)
+                    except Exception:
+                        pass
+                    gone += 1
+                else:
+                    kept.append(e)
+            if not gone:
+                return fail(f"批次里没有 {entry_filter}")
+            m["entries"] = kept
+            if kept:
+                write_manifest(m)
+            else:
+                purge_batch(m)
+            print(f"已彻底删除 {gone} 项。")
+            return
+        purge_batch(m)
+        print(f"已彻底删除批次 {batch}。")
+        return
+    fail(f"没有批次 {batch}")
+
+
+def cmd_empty(_args):
+    n = len(batches())
+    size, _ = total_size_and_count()
+    for m in batches():
+        purge_batch(m)
+    print(f"回收站已清空（{n} 个批次，{human(size)}）。")
+
+
+# ── plumbing ──────────────────────────────────────────────────────────────
+
+def opt(args, name):
+    try:
+        i = args.index(name)
+    except ValueError:
+        return None
+    return args[i + 1] if i + 1 < len(args) else None
+
+
+def positional(args, idx):
+    vals = []
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a.startswith("--"):
+            skip = True
+            continue
+        vals.append(a)
+    return vals[idx] if idx < len(vals) else None
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    return 1
+
+
+COMMANDS = {
+    "delete": cmd_delete,
+    "rm": cmd_delete,
+    "list": cmd_list,
+    "ls": cmd_list,
+    "status": cmd_status,
+    "restore": cmd_restore,
+    "purge": cmd_purge,
+    "empty": cmd_empty,
+    "config": cmd_config,
+}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    cmd = COMMANDS.get(argv[0])
+    if not cmd:
+        return fail(f"未知子命令：{argv[0]}（试试 trash --help）")
+    rest = argv[1:]
+    result = cmd(rest)
+    return result or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

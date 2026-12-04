@@ -330,12 +330,20 @@ object KernelEventParser {
                 }
                 else -> ""
             }
-            val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
+            // JSON answers (every Minis device CLI) start with "{" on its own
+            // line, which as a preview says nothing. Collapse the whole body to
+            // one line for those so the reader sees the actual payload.
+            val body = text.trim()
+            val preview = if (body.startsWith("{") || body.startsWith("[")) {
+                oneLine(body, MAX_PROGRESS_CHARS)
+            } else {
+                body.lineSequence().firstOrNull { it.isNotBlank() }
+                    ?.let { oneLine(it, MAX_PROGRESS_CHARS) }
+            }
             val mark = if (isError) "✗" else "✓"
             out.add(
                 KernelEvent.Progress(
-                    if (firstLine.isBlank()) "　$mark\n"
-                    else "　$mark ${oneLine(firstLine, MAX_PROGRESS_CHARS)}\n"
+                    if (preview.isNullOrBlank()) "　$mark\n" else "　$mark $preview\n"
                 )
             )
         }
@@ -370,12 +378,15 @@ object KernelEventParser {
     }
 
     private fun toolHint(input: JSONObject?): String {
-        if (input == null) return ""
+        if (input == null || input.length() == 0) return ""
         for (key in listOf("command", "file_path", "path", "pattern", "url", "query", "description")) {
             val v = input.optString(key)
             if (v.isNotEmpty()) return oneLine(v, 160)
         }
-        return ""
+        // Device tools take their own argument names (section, kind, title,
+        // start, …). Rather than enumerate them, show the whole argument object
+        // — it is short by construction and tells the reader what was asked.
+        return oneLine(input.toString(), 140)
     }
 
     private fun oneLine(s: String, max: Int): String {

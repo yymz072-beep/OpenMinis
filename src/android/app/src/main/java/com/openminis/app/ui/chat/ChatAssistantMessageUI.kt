@@ -1110,17 +1110,33 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         if (shouldAutoCollapseThinking(isStreaming, userIntent)) expanded = false
     }
     val thinkingBlue = Color(0xFF007AFF)
-    // [T-bing-translate] The block can be shown in its original language or
-    // through a Bing translation. The translation lives outside the message
-    // model (ThinkingTranslationState), so folding, scrolling or reopening the
-    // chat never re-hits the network and nothing is written into history.
-    val translations by com.openminis.app.provider.thinking.ThinkingTranslationState
-        .byBlock.collectAsState()
-    val busyIds by com.openminis.app.provider.thinking.ThinkingTranslationState
-        .busy.collectAsState()
-    val translated = translations[block.id]
+    // [T-bing-translate] 译文按段落来，和 DeepSeek 官方一样：
+    //  · 已经写完的段落（空行分隔）立刻翻，正在流式的那段先保留原文；
+    //  · 译文落在 ThinkingTranslation 的持久化缓存里，重开会话不用再请求；
+    //  · 显示时逐段替换，所以翻译是"一段一段冒出来"的，不是最后一次性出现。
+    val target = remember { com.openminis.app.provider.thinking.BingTranslator.targetLanguage(context) }
+    val segments = remember(block.content) { com.openminis.app.provider.thinking.ThinkingTranslation.split(block.content) }
+    var trVersion by remember(block.id) { mutableStateOf(0) }
     var showTranslation by remember(block.id) { mutableStateOf(false) }
-    val displaySource = if (showTranslation && translated != null) translated else block.content
+    var translateFailed by remember(block.id) { mutableStateOf(false) }
+    var translating by remember(block.id) { mutableStateOf(false) }
+    var autoSuppressed by remember(block.id) { mutableStateOf(false) }
+    val autoTranslate = remember(block.id) {
+        com.openminis.app.provider.thinking.ThinkingTranslationSettings.autoTranslate(context)
+    }
+
+    val merged = remember(block.content, trVersion) {
+        buildString {
+            for (seg in segments) {
+                append(
+                    com.openminis.app.provider.thinking.ThinkingTranslation
+                        .cached(context, target, seg) ?: seg
+                )
+            }
+        }
+    }
+    val hasTranslation = merged != block.content
+    val displaySource = if (showTranslation && hasTranslation) merged else block.content
     val charCount = displaySource.length
     val charLabel = when {
         charCount >= 1000 -> "${charCount / 1000}K"
@@ -1143,51 +1159,65 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     // on every one would cost what the tail window saves.
     val canOpenFull = !isStreaming
 
-    // [T-bing-translate] 自动翻译：思考块一结束就请求一份 Bing 译文，到了直接
-    // 显示（按钮仍可切回原文）。只在块停止流式之后触发——翻译半截的思考没有
-    // 意义，也会把请求打得乱七八糟。
-    val autoTranslate = remember(block.id) {
-        com.openminis.app.provider.thinking.ThinkingTranslationSettings.autoTranslate(context)
-    }
-    // 翻译跑在一个可取消的 Job 里：按钮按下去要能真的停下来，而不只是把
-    // 界面状态改回去。autoSuppressed 记住"用户亲手取消过"，这样取消之后
-    // 不会立刻又被自动翻译重新拉起来。
     val translateScope = rememberCoroutineScope()
     var translateJob by remember(block.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var translateFailed by remember(block.id) { mutableStateOf(false) }
-    var autoSuppressed by remember(block.id) { mutableStateOf(false) }
 
-    fun startTranslate(text: String) {
-        if (text.isBlank() || translateJob?.isActive == true) return
+    fun translateAll() {
+        if (translateJob?.isActive == true) return
         translateFailed = false
+        translating = true
         translateJob = translateScope.launch {
-            com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, true)
             try {
-                val out = com.openminis.app.provider.thinking.BingTranslator.translate(
-                    text,
-                    com.openminis.app.provider.thinking.BingTranslator.targetLanguage(context),
-                )
-                if (out != null) {
-                    com.openminis.app.provider.thinking.ThinkingTranslationState.put(block.id, out)
+                var any = false
+                for ((i, seg) in segments.withIndex()) {
+                    if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
+                    if (com.openminis.app.provider.thinking.ThinkingTranslation.cached(context, target, seg) != null) continue
+                    val out = com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+                    if (out == null) {
+                        translateFailed = true
+                        continue
+                    }
+                    com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
+                    any = true
+                    trVersion++
+                }
+                if (any) {
                     showTranslation = true
-                } else {
-                    translateFailed = true
+                    translateFailed = false
                 }
             } finally {
-                com.openminis.app.provider.thinking.ThinkingTranslationState.setBusy(block.id, false)
+                translating = false
             }
         }
     }
 
-    LaunchedEffect(block.id, canOpenFull, translated != null, autoSuppressed) {
-        if (!canOpenFull) return@LaunchedEffect
-        if (translated != null) {
-            showTranslation = true
-            return@LaunchedEffect
+    // 自动驱动：只翻"已经写完"的段落。key 里带 segments.size，所以每完成一段
+    // 就会重新跑一次，翻掉刚完成的那段——不必等整块结束。
+    LaunchedEffect(block.id, segments.size, isStreaming, autoSuppressed, autoTranslate) {
+        if (autoSuppressed || !autoTranslate) return@LaunchedEffect
+        var any = false
+        for ((i, seg) in segments.withIndex()) {
+            if (!com.openminis.app.provider.thinking.ThinkingTranslation
+                    .isComplete(i, segments.size, streaming = isStreaming)) continue
+            if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
+            if (com.openminis.app.provider.thinking.ThinkingTranslation.cached(context, target, seg) != null) continue
+            val out = withContext(Dispatchers.IO) {
+                com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+            }
+            if (out == null) {
+                translateFailed = true
+                continue
+            }
+            com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
+            any = true
+            trVersion++
         }
-        if (!autoTranslate || autoSuppressed) return@LaunchedEffect
-        startTranslate(block.content)
+        if (any) {
+            showTranslation = true
+            translateFailed = false
+        }
     }
+
     var showFullContent by remember(block.id) { mutableStateOf(false) }
 
     Column(
@@ -1272,13 +1302,12 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             // [T-bing-translate] 翻译按钮，就在思考块头上，和 DeepSeek 官方一样。
             // 点一下用 Bing 翻，再点一下在原文/译文之间切换。翻译只在按下时
             // 发生，不隐藏在设置里，也不花你自己的模型额度。
-            if (canOpenFull && block.content.isNotBlank()) {
-                val translating = block.id in busyIds
+            if (block.content.isNotBlank()) {
                 Text(
                     text = when {
                         translating -> "停止"
-                        showTranslation -> "原文"
-                        translated != null -> "译文"
+                        showTranslation && hasTranslation -> "原文"
+                        hasTranslation -> "译文"
                         translateFailed -> "重试"
                         else -> "翻译"
                     },
@@ -1289,13 +1318,14 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                         .clip(RoundedCornerShape(6.dp))
                         .clickable {
                             when {
+                                // 真的取消：断掉请求，并记住"别自动重来"。
                                 translating -> {
-                                    // 真的取消：中断请求，并把"别再自动重试"记下来。
                                     translateJob?.cancel()
+                                    translating = false
                                     autoSuppressed = true
                                 }
-                                translated != null -> showTranslation = !showTranslation
-                                else -> startTranslate(block.content)
+                                hasTranslation -> showTranslation = !showTranslation
+                                else -> translateAll()
                             }
                         }
                         .padding(horizontal = 6.dp, vertical = 2.dp),

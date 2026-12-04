@@ -29,7 +29,13 @@ class MinisAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "MinisA11y"
-        const val SERVICE_ID = "com.openminis.app/.accessibility.MinisAccessibilityService"
+        /**
+         * [T-cc-rename] Built from the live packageName, not a literal:
+         * the component string is `applicationId/class`, and applicationId
+         * differs between the official build and this one.
+         */
+        fun serviceId(context: android.content.Context): String =
+            "${context.packageName}/.accessibility.MinisAccessibilityService"
         private const val EVENT_RING_CAP = 1024
 
         @Volatile

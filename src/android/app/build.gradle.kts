@@ -33,7 +33,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.openminis.app"
+        applicationId = "com.cc.minis"
         minSdk = 26
         targetSdk = 35
         versionCode = 37
@@ -63,7 +63,12 @@ android {
         // prerelease flag and cut a tag at its first '-') see them as version
         // 0 and never offer them. UPDATE_CHANNEL is the channel a fresh
         // install starts on; the user can switch to beta in About.
-        buildConfigField("String", "RELEASE_REPO", "\"OpenMinis/OpenMinis\"")
+        // [T-cc-rename] This build is a different applicationId, so the official
+        // release channel would offer an APK that installs as a SECOND app
+        // (and whose versionCode is higher, so it would prompt forever).
+        // Point updates at this fork instead; it publishes no releases, so
+        // the check simply finds nothing.
+        buildConfigField("String", "RELEASE_REPO", "\"yymz072-beep/OpenMinis\"")
         buildConfigField("String", "UPDATE_CHANNEL", "\"stable\"")
 
         ndk {

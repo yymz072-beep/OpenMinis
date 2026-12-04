@@ -686,6 +686,13 @@ class MinisApp : Application(), ImageLoaderFactory {
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
         ).launch {
+            // Deliberately late: unpacking 24.7k files (~316 MB) competes for
+            // the same storage the first frame, the rootfs install and the DB
+            // warm-up are using, and on a cold install that made startup feel
+            // wedged. Nothing on the critical path needs the kernel, and the
+            // provider calls ensureInstalled() itself if a message arrives
+            // before this runs.
+            kotlinx.coroutines.delay(20_000)
             runCatching { com.openminis.app.sandbox.KernelBootstrap.ensureInstalled(this@MinisApp) }
                 .onFailure {
                     com.openminis.app.logging.AppLogger.warning(

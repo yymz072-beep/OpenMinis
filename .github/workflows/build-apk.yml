@@ -112,7 +112,13 @@ jobs:
         working-directory: src/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug \
+          # RELEASE, not debug. A debuggable build is never AOT-compiled by ART
+          # (cmd package compile silently downgrades to verify), so it runs the
+          # interpreter + JIT and feels unusably slow — the project's own `perf`
+          # variant notes ~94% of main-thread time in the interpreter. Release
+          # is signed with the debug key here (see build.gradle.kts), so no
+          # keystore is needed.
+          ./gradlew --no-daemon :app:assembleGithubRelease \
             -Pandroid.suppressUnsupportedCompileSdk=36
           find app/build/outputs -name '*.apk' -exec ls -lh {} \;
 
@@ -120,7 +126,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: minis-apk
-          path: src/android/app/build/outputs/apk/debug/*.apk
+          path: src/android/app/build/outputs/apk/github/release/*.apk
           if-no-files-found: error
           retention-days: 14
 

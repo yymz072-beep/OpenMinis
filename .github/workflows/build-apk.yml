@@ -31,15 +31,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 1
+
+      - name: Init proot submodule only
+        run: |
+          # deps/ish (iOS sandbox kernel) is not needed for an Android build.
+          git submodule sync --recursive deps/proot
+          git submodule update --init --force --depth=1 deps/proot
 
       - name: Verify submodules
         run: |
-          test -f deps/proot/src/GNUmakefile || { echo "deps/proot empty"; exit 1; }
-          test -f deps/ish/Makefile || { echo "deps/ish empty"; exit 1; }
-          echo "proot src:"; ls deps/proot/src | head -5
-          echo "ish top:"; ls deps/ish | head -5
+          # Android only needs deps/proot (deps/ish is the iOS sandbox kernel).
+          test -f deps/proot/src/GNUmakefile || { echo "::error::deps/proot submodule not checked out"; exit 1; }
+          echo "proot src:"; ls deps/proot/src | head -8
+          echo "proot top:"; ls deps/proot | head -8
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

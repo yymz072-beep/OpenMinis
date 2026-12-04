@@ -45,7 +45,7 @@ object KernelBootstrap {
     private const val ASSET_TAR = "cchaha/cchaha-kernel.tar"
 
     /** Bump when the bundled kernel/bun changes. */
-    private const val KERNEL_REV = 3
+    private const val KERNEL_REV = 4
 
     private const val MARKER = ".installed"
     private const val BUN = "bun"

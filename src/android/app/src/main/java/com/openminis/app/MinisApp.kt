@@ -677,6 +677,23 @@ class MinisApp : Application(), ImageLoaderFactory {
         ExecutionCoordinator.init(this)
         ExecutionCoordinator.envVarRepository = envVarRepository
 
+        // [T-cchaha-kernel] Unpack the bundled cc-haha agent kernel into
+        // /var/minis/shared/cchaha/dist on first run after an install/upgrade.
+        // Deliberately detached from app startup: unpacking ~24.7k entries can
+        // take a minute on a cold device and nothing on the critical path needs
+        // the kernel. KernelBootstrap serialises its own work and is a no-op
+        // once the on-disk copy matches this build.
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        ).launch {
+            runCatching { com.openminis.app.sandbox.KernelBootstrap.ensureInstalled(this@MinisApp) }
+                .onFailure {
+                    com.openminis.app.logging.AppLogger.warning(
+                        "MinisApp", "cchaha kernel unpack failed: ${it.message}"
+                    )
+                }
+        }
+
         // Privacy Mode store + redactor wiring. Mirrors iOS
         // EnvVarPrivacyStore.init / EnvVarRedactor static handoff.
         com.openminis.app.data.EnvVarPrivacyStore.init(this)

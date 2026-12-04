@@ -1,0 +1,25 @@
+#!/bin/sh
+# Installed into the rootfs by RootfsManager.applyDefaultMountOverlay() on every
+# PRoot boot, so it comes back after a rootfs reset.
+#
+# The real launcher and the kernel it drives live OUTSIDE the rootfs at
+# /var/minis/shared/cchaha/dist (unpacked from the APK by KernelBootstrap), so
+# a rootfs reset no longer means a 600 MB re-download.
+S=/var/minis/shared/cchaha
+
+if [ -x "$S/dist/bin/cchaha" ]; then
+  exec "$S/dist/bin/cchaha" "$@"
+fi
+
+if [ -d "$S/dist.staging" ]; then
+  echo "内核正在解压中（首次启动约需 1-2 分钟），稍等再试。" >&2
+  exit 3
+fi
+
+# Fallback: a manual install under /opt/cchaha.
+if [ -x "$S/bin/cchaha" ]; then
+  exec "$S/bin/cchaha" "$@"
+fi
+
+echo "cc-haha 内核未就绪：$S/dist 不存在。请重启 App 让它解压，或运行 $S/install.sh 手动安装。" >&2
+exit 3

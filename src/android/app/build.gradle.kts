@@ -175,7 +175,10 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("tar.gz", "proot-aarch64")
+        // "gz" covers assets/cchaha/cchaha-kernel.tar.gz (~87 MB): leaving it
+        // stored keeps first-run unpack cheap and avoids a 40 MB inflate pass
+        // over the whole archive on the device.
+        noCompress += listOf("tar.gz", "gz", "proot-aarch64")
     }
 
     testOptions {

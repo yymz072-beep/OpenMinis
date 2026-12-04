@@ -36,8 +36,10 @@ jobs:
 
       - name: Verify submodules
         run: |
-          test -f deps/proot/src/proot.c || { echo "deps/proot empty"; exit 1; }
-          ls deps/proot | head
+          test -f deps/proot/src/GNUmakefile || { echo "deps/proot empty"; exit 1; }
+          test -f deps/ish/Makefile || { echo "deps/ish empty"; exit 1; }
+          echo "proot src:"; ls deps/proot/src | head -5
+          echo "ish top:"; ls deps/ish | head -5
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -55,21 +57,24 @@ jobs:
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
+          set +e
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
-          fi
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
           echo "sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;28.0.12433566" \
-            "cmake;3.22.1"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.12433566" >> $GITHUB_ENV
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "cmake;3.22.1" || true
+          # build-tools: try 36.0.0, else whatever newest exists
+          "$SDKMANAGER" --install "build-tools;36.0.0" || \
+            "$SDKMANAGER" --install "build-tools;35.0.0" || true
+          "$SDKMANAGER" --install "ndk;28.0.12433566" || \
+            "$SDKMANAGER" --install "ndk;28.2.13676358" || true
+          set -e
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          echo "NDK=$NDK"
+          echo "ANDROID_NDK_HOME=$NDK" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          ls "$ANDROID_HOME/ndk"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>/dev/null
 
       - name: Build proot + loaders
         run: |

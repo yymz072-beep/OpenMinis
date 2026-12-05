@@ -42,6 +42,15 @@ object BingTranslator {
     /** 页面 token 的复用窗口。页面自己给的有效期更长，取保守值。 */
     private const val SESSION_TTL_MS = 30 * 60 * 1000L
 
+    /**
+     * 单次请求的字符上限。端点对长文本会返回空 body（表现为"翻译不全"），
+     * 900 是实测稳的区间：再长就切块，块之间用换行接回去。
+     */
+    private const val MAX_CHUNK = 900
+
+    /** 请求之间的最小间隔。一次思考块有十几段，连着打会被限流。 */
+    private const val MIN_GAP_MS = 350L
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -60,6 +69,16 @@ object BingTranslator {
 
     @Volatile
     private var session: Session? = null
+
+    @Volatile
+    private var lastCallAt = 0L
+
+    /** 让相邻两次请求至少隔 MIN_GAP_MS，避开限流。 */
+    private suspend fun pace() {
+        val wait = MIN_GAP_MS - (System.currentTimeMillis() - lastCallAt)
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        lastCallAt = System.currentTimeMillis()
+    }
 
     private const val CACHE_SIZE = 64
     private val cache = object : LinkedHashMap<String, String>(CACHE_SIZE, 0.75f, true) {
@@ -86,11 +105,50 @@ object BingTranslator {
         cached(text, target)?.let { return it }
 
         return withContext(Dispatchers.IO) {
-            val result = withTimeoutOrNull(25_000) { run(text, target) }
-            result?.takeIf { it.isNotBlank() }?.also { out ->
+            val chunks = chunk(text, MAX_CHUNK)
+            val sb = StringBuilder()
+            for (c in chunks) {
+                val part = withTimeoutOrNull(25_000) { run(c, target) } ?: return@withContext null
+                if (part.isBlank()) return@withContext null
+                sb.append(part)
+            }
+            val out = sb.toString().trim()
+            if (out.isBlank()) null
+            else {
                 synchronized(cache) { cache["$target\u0000$text"] = out }
+                out
             }
         }
+    }
+
+    /**
+     * 按换行把长文本切成 <= [max] 的块，分隔符跟着前一块走，拼回去和原文一致。
+     * 单行超长时硬切——那种行通常是代码，译文损失可以接受。
+     */
+    private fun chunk(text: String, max: Int): List<String> {
+        if (text.length <= max) return listOf(text)
+        val out = ArrayList<String>()
+        val sb = StringBuilder()
+        for (line in text.split("\n")) {
+            val piece = line + "\n"
+            if (sb.length + piece.length > max && sb.isNotEmpty()) {
+                out.add(sb.toString())
+                sb.setLength(0)
+            }
+            if (piece.length > max) {
+                if (sb.isNotEmpty()) { out.add(sb.toString()); sb.setLength(0) }
+                var i = 0
+                while (i < piece.length) {
+                    val end = minOf(i + max, piece.length)
+                    out.add(piece.substring(i, end))
+                    i = end
+                }
+            } else {
+                sb.append(piece)
+            }
+        }
+        if (sb.isNotEmpty()) out.add(sb.toString())
+        return out.ifEmpty { listOf(text) }
     }
 
     private suspend fun run(text: String, target: String): String? {
@@ -107,6 +165,7 @@ object BingTranslator {
     }
 
     private suspend fun newSession(): Session? {
+        pace()
         val html = httpGet("$BASE/translator") ?: return null
 
         val ig = Regex("IG:\"([^\"]+)\"").find(html)?.groupValues?.get(1)
@@ -136,6 +195,7 @@ object BingTranslator {
             .add("key", s.key)
             .build()
 
+        pace()
         val url = "$BASE/ttranslatev3?isVertical=1&IG=${s.ig}&IID=${s.iid}.${System.currentTimeMillis()}"
         val json = httpPost(url, body) ?: return null
 

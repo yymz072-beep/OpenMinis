@@ -1232,11 +1232,11 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                         .cached(context, target, seg) == null
             }
             if (!remaining) break
-            if (stalledRounds >= 4) {
+            if (stalledRounds >= 6) {
                 translateFailed = true
                 break
             }
-            kotlinx.coroutines.delay(if (stalledRounds == 0) 800L else 2500L)
+            kotlinx.coroutines.delay(if (stalledRounds == 0) 600L else 3000L)
         }
     }
 

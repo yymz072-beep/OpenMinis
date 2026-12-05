@@ -1466,9 +1466,8 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     .heightIn(max = 300.dp)
                     .verticalScroll(scrollState),
             ) {
-                // [T-thinking-copy-and-full] 这一行常驻：复制和"显示全部思考"不必
-                // 等到思考被截断才出现。截断时左边多一句"显示最后 XK / 共 YK"，
-                // 没截断时它就是单纯的工具栏。
+                // [T-thinking-copy-and-full] 这一行常驻：即便没被截断，"显示全部
+                // 思考"也在，随时能翻完整块。截断时左边多一句"显示最后 XK / 共 YK"。
                 if (block.content.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isTruncated) {
@@ -1486,25 +1485,6 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
                         }
-                        // 复制到剪贴板。复制的是"当前看到的这一份"：显示译文时
-                        // 复制译文，显示原文时复制原文，和屏幕上一致。
-                        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                        Text(
-                            text = "复制",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = thinkingBlue,
-                            modifier = Modifier
-                                .clickable {
-                                    clipboard.setText(
-                                        androidx.compose.ui.text.AnnotatedString(displaySource)
-                                    )
-                                    android.widget.Toast.makeText(
-                                        context, "已复制思考内容", android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                .padding(vertical = 4.dp, horizontal = 4.dp),
-                        )
                         if (canOpenFull) {
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
@@ -1519,12 +1499,17 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                         }
                     }
                 }
-                Text(
-                    text = displayContent,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    lineHeight = 19.sp,
-                )
+                // [T-thinking-selectable] 长按选中、拖动把手、复制，全部交给系统的
+                // 文本选择。思考正文这里最多渲染 8000 字符（尾部窗口），选中开销
+                // 可控；超过 10 万字符的块本来就走"显示全部思考"的分块查看器。
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        text = displayContent,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                        lineHeight = 19.sp,
+                    )
+                }
             }
         }
 

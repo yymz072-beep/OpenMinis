@@ -1375,7 +1375,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             // the cost is O(window) not O(total). Snap the cut to the next
             // newline (within 200 chars) so we don't start mid-line.
             val isTruncated = charCount > thinkingWindowSize
-            val displayContent = remember(charCount, showTranslation, translated) {
+            val displayContent = remember(charCount, showTranslation, trVersion) {
                 if (isTruncated) {
                     val full = displaySource
                     val start = charCount - thinkingWindowSize

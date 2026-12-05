@@ -1466,26 +1466,47 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     .heightIn(max = 300.dp)
                     .verticalScroll(scrollState),
             ) {
-                if (isTruncated) {
+                // [T-thinking-copy-and-full] 这一行常驻：复制和"显示全部思考"不必
+                // 等到思考被截断才出现。截断时左边多一句"显示最后 XK / 共 YK"，
+                // 没截断时它就是单纯的工具栏。
+                if (block.content.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isTruncated) {
+                            Text(
+                                text = stringResource(
+                                    R.string.thinking_truncated_hint,
+                                    displayContent.length / 1000,
+                                    charCount / 1000,
+                                ),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                modifier = Modifier.padding(vertical = 4.dp).weight(1f, fill = false),
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        // 复制到剪贴板。复制的是"当前看到的这一份"：显示译文时
+                        // 复制译文，显示原文时复制原文，和屏幕上一致。
+                        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                         Text(
-                            text = stringResource(
-                                R.string.thinking_truncated_hint,
-                                displayContent.length / 1000,
-                                charCount / 1000,
-                            ),
+                            text = "复制",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                            // [T-thinking-hint-align] Vertical padding only. The iOS
-                            // original insets BOTH the hint and the thinking text by
-                            // 12pt; here the text below has no horizontal inset, so a
-                            // 12dp one on the hint alone left it indented past the
-                            // text's left edge.
-                            modifier = Modifier.padding(vertical = 4.dp).weight(1f, fill = false),
+                            fontWeight = FontWeight.Medium,
+                            color = thinkingBlue,
+                            modifier = Modifier
+                                .clickable {
+                                    clipboard.setText(
+                                        androidx.compose.ui.text.AnnotatedString(displaySource)
+                                    )
+                                    android.widget.Toast.makeText(
+                                        context, "已复制思考内容", android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
                         )
-                        // [#467] The cut-off start is otherwise out of reach.
                         if (canOpenFull) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = stringResource(R.string.thinking_show_full),
                                 fontSize = 11.sp,
@@ -1493,7 +1514,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                                 color = thinkingBlue,
                                 modifier = Modifier
                                     .clickable { showFullContent = true }
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
                             )
                         }
                     }

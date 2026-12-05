@@ -1195,26 +1195,48 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     // 就会重新跑一次，翻掉刚完成的那段——不必等整块结束。
     LaunchedEffect(block.id, segments.size, isStreaming, autoSuppressed, autoTranslate) {
         if (autoSuppressed || !autoTranslate) return@LaunchedEffect
-        var any = false
-        for ((i, seg) in segments.withIndex()) {
-            if (!com.openminis.app.provider.thinking.ThinkingTranslation
-                    .isComplete(i, segments.size, streaming = isStreaming)) continue
-            if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
-            if (com.openminis.app.provider.thinking.ThinkingTranslation.cached(context, target, seg) != null) continue
-            val out = withContext(Dispatchers.IO) {
-                com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+
+        // 长思考块有几十段，逐段请求会因为限流/抖动中断，后面几段就永远空着
+        // （报告：31K 的块只有几段中文）。所以这一段是"扫一遍 → 歇一会 →
+        // 再扫一遍"，每一轮只补还没翻的，成功的段落进持久化缓存后就不会再被碰。
+        // 连续 4 轮都补不动了才放弃，避免对着一个挂掉的端点死循环。
+        var stalledRounds = 0
+        while (true) {
+            var progressed = false
+            for ((i, seg) in segments.withIndex()) {
+                if (!com.openminis.app.provider.thinking.ThinkingTranslation
+                        .isComplete(i, segments.size, streaming = isStreaming)) continue
+                if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
+                if (com.openminis.app.provider.thinking.ThinkingTranslation
+                        .cached(context, target, seg) != null) continue
+                val out = withContext(Dispatchers.IO) {
+                    com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+                }
+                if (out == null) continue
+                com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
+                progressed = true
+                trVersion++
             }
-            if (out == null) {
+
+            if (progressed) {
+                showTranslation = true
+                translateFailed = false
+                stalledRounds = 0
+            } else {
+                stalledRounds++
+            }
+
+            val remaining = segments.any { seg ->
+                seg.trim().length >= com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS &&
+                    com.openminis.app.provider.thinking.ThinkingTranslation
+                        .cached(context, target, seg) == null
+            }
+            if (!remaining) break
+            if (stalledRounds >= 4) {
                 translateFailed = true
-                continue
+                break
             }
-            com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
-            any = true
-            trVersion++
-        }
-        if (any) {
-            showTranslation = true
-            translateFailed = false
+            kotlinx.coroutines.delay(if (stalledRounds == 0) 800L else 2500L)
         }
     }
 

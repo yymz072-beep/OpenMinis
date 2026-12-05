@@ -1200,6 +1200,8 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         // （报告：31K 的块只有几段中文）。所以这一段是"扫一遍 → 歇一会 →
         // 再扫一遍"，每一轮只补还没翻的，成功的段落进持久化缓存后就不会再被碰。
         // 连续 4 轮都补不动了才放弃，避免对着一个挂掉的端点死循环。
+        translating = true
+        try {
         var stalledRounds = 0
         while (true) {
             var progressed = false
@@ -1237,6 +1239,9 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 break
             }
             kotlinx.coroutines.delay(if (stalledRounds == 0) 600L else 3000L)
+        }
+        } finally {
+            translating = false
         }
     }
 
@@ -1327,7 +1332,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             if (block.content.isNotBlank()) {
                 Text(
                     text = when {
-                        translating -> "停止"
+                        translating -> "翻译中…"
                         showTranslation && hasTranslation -> "原文"
                         hasTranslation -> "译文"
                         translateFailed -> "重试"

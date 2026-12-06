@@ -1220,7 +1220,15 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     val streaming = streamingState.value
                     var progressed = false
 
+                    // [T-thinking-tail-window] 只翻"看得见的那一段"。正文只渲染末尾
+                    // 8000 字符，一个 119K 的块若整块去翻就是两百多个请求、好几分钟，
+                    // 看起来就是"长思考完全翻不动"。按 600 字符一块算，16 块 ≈ 9600
+                    // 字符，刚好盖住可视窗口。
+                    val tailChunks = 16
+                    val fromIdx = maxOf(0, segs.size - tailChunks)
+
                     for ((idx, seg) in segs.withIndex()) {
+                        if (idx < fromIdx) continue
                         if (!com.openminis.app.provider.thinking.ThinkingTranslation
                                 .isComplete(idx, segs.size, streaming = streaming)) continue
                         if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
@@ -1246,8 +1254,9 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     // 只统计"已经写完、但还没翻"的块。流式中的尾巴本来就不该翻，
                     // 把它算成待办会让循环误判成没进展而提前放弃。
                     val remaining = segs.withIndex().any { (idx, seg) ->
-                        com.openminis.app.provider.thinking.ThinkingTranslation
-                            .isComplete(idx, segs.size, streaming = streaming) &&
+                        idx >= fromIdx &&
+                            com.openminis.app.provider.thinking.ThinkingTranslation
+                                .isComplete(idx, segs.size, streaming = streaming) &&
                             seg.trim().length >= com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS &&
                             com.openminis.app.provider.thinking.ThinkingTranslation
                                 .cached(context, target, seg) == null

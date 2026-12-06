@@ -1152,8 +1152,6 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     //  • otherwise: render only the last WINDOW chars (tail) — capping layout
     //    cost to O(WINDOW) regardless of total length.
     val thinkingWindowSize = 8000
-    val thinkingHardCap = 100_000
-    val overHardCap = charCount > thinkingHardCap
     // [#467] The full-thinking viewer opens only once the block has stopped
     // streaming: while tokens arrive the text keeps changing and chunking it
     // on every one would cost what the tail window saves.
@@ -1270,7 +1268,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                         // opened or closed by hand is left as it is, the rule
                         // the auto-expand / auto-collapse follow. Finished
                         // blocks are untouched.
-                        if (isStreaming && isLast && userIntent == null && !overHardCap) expanded = !on
+                        if (isStreaming && isLast && userIntent == null) expanded = !on
                     },
                 )
             }
@@ -1285,20 +1283,15 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             modifier = Modifier
                 .fillMaxWidth()
                 .expandToggleClickable(onLongClick = { showThinkingMenu = true }) {
-                    // [T-android-thinking-collapse-latch] Record the direction,
-                    // not merely that a tap happened. `overHardCap` opens the
-                    // native viewer instead of toggling, so it expresses no
-                    // expand/collapse intent and must not touch this.
-                    if (!overHardCap) userIntent = !expanded
-                    // [T-thinking-render-perf-android] Over the hard cap the
-                    // inline scroller is bypassed entirely; tapping the header
-                    // opens the native full-content viewer instead of toggling
-                    // the (never-shown) inline expansion.
-                    if (overHardCap) {
-                        if (canOpenFull) showFullContent = true
-                    } else {
-                        expanded = !expanded
-                    }
+                    // [T-thinking-expand-always] A very long block used to lose
+                    // its expand affordance entirely: over the hard cap the body
+                    // was suppressed and the only remaining entry was the full
+                    // viewer, which itself is unavailable while still streaming
+                    // — so a 119K block showed a header that did nothing. The
+                    // body renders a tail window (≤8K chars) regardless of the
+                    // total, so expanding is cheap at any size.
+                    userIntent = !expanded
+                    expanded = !expanded
                 },
         ) {
             if (isStreaming && block.toolStatus != ToolBlockStatus.SUCCESS) {
@@ -1369,24 +1362,14 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
-            if (overHardCap) {
-                // [T-thinking-render-perf-android] No expand/collapse chevron —
-                // the content is too large for the inline Compose scroller.
-                // Offer the full-content viewer instead, once streaming ends.
-                if (canOpenFull) Text(
-                    text = stringResource(R.string.thinking_view_full),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = thinkingBlue,
-                )
-            } else {
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = thinkingBlue.copy(alpha = 0.5f),
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+            // [T-thinking-expand-always] Chevron always shown; the body below
+            // caps its own layout cost with the tail window.
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = thinkingBlue.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp),
+            )
         }
 
         // Expanded content. Mirrors iOS ThinkingBlockView (AssistantBlockView.swift:648):
@@ -1394,7 +1377,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         // block is streaming, manual drag at any time, and pause-on-user-scroll
         // so a user reading earlier reasoning isn't yanked back to the tail by
         // the next token.
-        AnimatedVisibility(visible = expanded && !overHardCap) {
+        AnimatedVisibility(visible = expanded) {
             val scrollState = rememberScrollState()
             // [T-thinking-render-perf-android] Render only the tail window so
             // Compose lays out at most `thinkingWindowSize` chars. `remember`

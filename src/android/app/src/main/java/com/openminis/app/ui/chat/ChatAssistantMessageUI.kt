@@ -1118,6 +1118,11 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
     val segments = remember(block.content) { com.openminis.app.provider.thinking.ThinkingTranslation.split(block.content) }
     var trVersion by remember(block.id) { mutableStateOf(0) }
     var showTranslation by remember(block.id) { mutableStateOf(false) }
+    // [T-thinking-auto-show] 一旦有译文就切到译文，只做一次。缓存里的译文（上次
+    // 会话翻过、或这块刚被别处翻好）不会自己点亮这个开关，于是整块看着还是原文，
+    // 得手点一下按钮才出现——这就是"有些块点了才显示翻译"的原因。记一个 latch，
+    // 用户之后手动切回原文不会被再强行拉回来。
+    var autoShownTranslation by remember(block.id) { mutableStateOf(false) }
     var translateFailed by remember(block.id) { mutableStateOf(false) }
     var translating by remember(block.id) { mutableStateOf(false) }
     var autoSuppressed by remember(block.id) { mutableStateOf(false) }
@@ -1136,6 +1141,13 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         }
     }
     val hasTranslation = merged != block.content
+
+    LaunchedEffect(block.id, hasTranslation) {
+        if (hasTranslation && !autoShownTranslation && !autoSuppressed) {
+            showTranslation = true
+            autoShownTranslation = true
+        }
+    }
     val displaySource = if (showTranslation && hasTranslation) merged else block.content
     val charCount = displaySource.length
     val charLabel = when {

@@ -96,19 +96,28 @@ object ThinkingTranslation {
     }
 
     /**
-     * 按空行分段，分隔符跟着前一段走，所以 join 回去和原文一模一样。
-     * 最后一段可能是"还在写"的，调用方自己决定要不要翻。
+     * 按行攒成目标大小的块，分隔符跟着前一块走，join 回去和原文一模一样。
+     *
+     * [T-thinking-stream-chunks] 以前按"空行"分段，结果模型整段思考都不空行时
+     * 整块只有 1 段，而流式期间最后一段永远不算写完——于是整块要等到思考结束
+     * 才开始翻（用户看到的就是"思考中没反应"）。改成按行攒块后边写边翻，只有
+     * 最后那个还没写完的块留原文。
      */
-    fun split(text: String): List<String> {
+    fun split(text: String, target: Int = 600): List<String> {
         if (text.isEmpty()) return emptyList()
         val out = ArrayList<String>()
-        val regex = Regex("(?<=\\n\\n)")
-        var start = 0
-        for (m in regex.findAll(text)) {
-            out.add(text.substring(start, m.range.last + 1))
-            start = m.range.last + 1
+        val sb = StringBuilder()
+        val lines = text.split("\n")
+        for ((idx, line) in lines.withIndex()) {
+            val piece = if (idx == lines.lastIndex) line else line + "\n"
+            sb.append(piece)
+            // 攒够目标大小、且停在换行处才切，避免把半行交给翻译
+            if (sb.length >= target && piece.endsWith("\n")) {
+                out.add(sb.toString())
+                sb.setLength(0)
+            }
         }
-        if (start < text.length) out.add(text.substring(start))
+        if (sb.isNotEmpty()) out.add(sb.toString())
         return out
     }
 

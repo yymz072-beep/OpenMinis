@@ -1189,57 +1189,68 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         }
     }
 
-    // 自动驱动：只翻"已经写完"的段落。key 里带 segments.size，所以每完成一段
-    // 就会重新跑一次，翻掉刚完成的那段——不必等整块结束。
-    LaunchedEffect(block.id, segments.size, isStreaming, autoSuppressed, autoTranslate) {
+    // [T-thinking-stream-chunks] 自动驱动只启动一次，靠 rememberUpdatedState 读最新
+    // 的分块和流式状态。之前把 segments.size / isStreaming 放进 LaunchedEffect 的
+    // key，每多一块就取消重启，正在请求中的块会被打断——边写边翻反而翻不动。
+    val segmentsState = androidx.compose.runtime.rememberUpdatedState(segments)
+    val streamingState = androidx.compose.runtime.rememberUpdatedState(isStreaming)
+
+    LaunchedEffect(block.id, autoSuppressed, autoTranslate) {
         if (autoSuppressed || !autoTranslate) return@LaunchedEffect
+        if (translateJob?.isActive == true) return@LaunchedEffect
 
-        // 长思考块有几十段，逐段请求会因为限流/抖动中断，后面几段就永远空着
-        // （报告：31K 的块只有几段中文）。所以这一段是"扫一遍 → 歇一会 →
-        // 再扫一遍"，每一轮只补还没翻的，成功的段落进持久化缓存后就不会再被碰。
-        // 连续 4 轮都补不动了才放弃，避免对着一个挂掉的端点死循环。
-        translating = true
-        try {
-        var stalledRounds = 0
-        while (true) {
-            var progressed = false
-            for ((i, seg) in segments.withIndex()) {
-                if (!com.openminis.app.provider.thinking.ThinkingTranslation
-                        .isComplete(i, segments.size, streaming = isStreaming)) continue
-                if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
-                if (com.openminis.app.provider.thinking.ThinkingTranslation
-                        .cached(context, target, seg) != null) continue
-                val out = withContext(Dispatchers.IO) {
-                    com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+        translateJob = translateScope.launch {
+            translating = true
+            try {
+                var stalledRounds = 0
+                while (true) {
+                    val segs = segmentsState.value
+                    val streaming = streamingState.value
+                    var progressed = false
+
+                    for ((idx, seg) in segs.withIndex()) {
+                        if (!com.openminis.app.provider.thinking.ThinkingTranslation
+                                .isComplete(idx, segs.size, streaming = streaming)) continue
+                        if (seg.trim().length < com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS) continue
+                        if (com.openminis.app.provider.thinking.ThinkingTranslation
+                                .cached(context, target, seg) != null) continue
+                        val out = withContext(Dispatchers.IO) {
+                            com.openminis.app.provider.thinking.BingTranslator.translate(seg, target)
+                        }
+                        if (out == null) continue
+                        com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
+                        progressed = true
+                        trVersion++
+                    }
+
+                    if (progressed) {
+                        showTranslation = true
+                        translateFailed = false
+                        stalledRounds = 0
+                    } else {
+                        stalledRounds++
+                    }
+
+                    // 只统计"已经写完、但还没翻"的块。流式中的尾巴本来就不该翻，
+                    // 把它算成待办会让循环误判成没进展而提前放弃。
+                    val remaining = segs.withIndex().any { (idx, seg) ->
+                        com.openminis.app.provider.thinking.ThinkingTranslation
+                            .isComplete(idx, segs.size, streaming = streaming) &&
+                            seg.trim().length >= com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS &&
+                            com.openminis.app.provider.thinking.ThinkingTranslation
+                                .cached(context, target, seg) == null
+                    }
+                    // 思考还没结束时永远不放弃：等尾巴写完再翻。
+                    if (!remaining && !streamingState.value) break
+                    if (stalledRounds >= 6 && !streamingState.value) {
+                        translateFailed = true
+                        break
+                    }
+                    kotlinx.coroutines.delay(if (stalledRounds == 0) 600L else 3000L)
                 }
-                if (out == null) continue
-                com.openminis.app.provider.thinking.ThinkingTranslation.put(context, target, seg, out)
-                progressed = true
-                trVersion++
+            } finally {
+                translating = false
             }
-
-            if (progressed) {
-                showTranslation = true
-                translateFailed = false
-                stalledRounds = 0
-            } else {
-                stalledRounds++
-            }
-
-            val remaining = segments.any { seg ->
-                seg.trim().length >= com.openminis.app.provider.thinking.ThinkingTranslation.MIN_PARAGRAPH_CHARS &&
-                    com.openminis.app.provider.thinking.ThinkingTranslation
-                        .cached(context, target, seg) == null
-            }
-            if (!remaining) break
-            if (stalledRounds >= 6) {
-                translateFailed = true
-                break
-            }
-            kotlinx.coroutines.delay(if (stalledRounds == 0) 600L else 3000L)
-        }
-        } finally {
-            translating = false
         }
     }
 

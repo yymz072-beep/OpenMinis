@@ -20,6 +20,22 @@ object ThinkingTranslationState {
 
     fun get(blockId: String): String? = _byBlock.value[blockId]
 
+    // [T-thinking-show-state] "现在显示译文还是原文"必须跨重排保存。之前它是
+    // remember(block.id) 的局部状态，LazyColumn 滚出屏幕把这个 item 回收后状态
+    // 就没了——滑回来时按钮又变成"译文"，得再点一次。用户的理解完全正确：
+    // 那不是重新翻译，是状态被丢了。
+    private val _shown = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val shown: StateFlow<Map<String, Boolean>> = _shown.asStateFlow()
+
+    fun isShown(blockId: String): Boolean = _shown.value[blockId] == true
+
+    /** 用户（或自动切换）对这块已经做过一次选择；之后不再强行覆盖。 */
+    fun hasChosen(blockId: String): Boolean = _shown.value.containsKey(blockId)
+
+    fun setShown(blockId: String, shown: Boolean) {
+        _shown.value = _shown.value + (blockId to shown)
+    }
+
     fun isBusy(blockId: String): Boolean = blockId in _busy.value
 
     fun put(blockId: String, text: String) {

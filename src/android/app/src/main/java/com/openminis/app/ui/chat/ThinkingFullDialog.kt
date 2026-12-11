@@ -63,7 +63,14 @@ import java.text.NumberFormat
  * once the block has finished streaming.
  */
 @Composable
-fun ThinkingFullDialog(content: String, onDismiss: () -> Unit) {
+fun ThinkingFullDialog(contentArg: String, onDismiss: () -> Unit) {
+    // [T-thinking-dialog-freeze] 快照打开那一刻的文本。
+    //
+    // 对话框开着的时候译文还会陆续到达，调用方传进来的 displaySource 会变；而分块
+    // 是按上一版文本算的，chunkText 拿新文本 + 旧分块去 substring 就会越界崩溃
+    // （"翻译完成后自动闪退"）。冻结之后对话框是一份稳定的内容，翻译结果重新打开
+    // 时再看。
+    val content = remember { contentArg }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val thinkingBlue = Color(0xFF007AFF)

@@ -1537,7 +1537,7 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
         // cap) the header. Only reachable once streaming has ended.
         if (showFullContent && canOpenFull) {
             ThinkingFullDialog(
-                content = displaySource,
+                contentArg = displaySource,
                 onDismiss = { showFullContent = false },
             )
         }

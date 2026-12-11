@@ -90,6 +90,31 @@ android {
         }
     }
 
+    // [T-fixed-signing] 固定签名。
+    //
+    // 之前用 signingConfigs["debug"]：GitHub Actions 的 runner 上没有
+    // ~/.android/debug.keystore，AGP 每次构建都会新生成一对密钥，于是每个包的
+    // 签名都不一样——同包名装不上新的，只能卸载（用户的数据全在里面）。
+    //
+    // 这里改为读取仓库内固定的 keystore + properties；没有这两个文件时仍退回
+    // debug，保证别人 clone 下来也能直接构建。
+    val ccKeystore = rootProject.file("app/cc-release.keystore")
+    val ccSigningProps = rootProject.file("app/cc-signing.properties")
+    val useFixedSigning = ccKeystore.exists() && ccSigningProps.exists()
+    if (useFixedSigning) {
+        signingConfigs {
+            create("cc") {
+                storeFile = ccKeystore
+                val props = java.util.Properties()
+                ccSigningProps.inputStream().use { props.load(it) }
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+    val ccSigningName = if (useFixedSigning) "cc" else "debug"
+
     buildTypes {
         getByName("debug") {
             buildConfigField("boolean", "DEV_TOOLS", "true")
@@ -109,7 +134,7 @@ android {
             isProfileable = true
             matchingFallbacks += listOf("debug")
             buildConfigField("boolean", "DEV_TOOLS", "true")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(ccSigningName)
         }
         release {
             // [OpenMinis#363] Produce native-debug-symbols.zip alongside the
@@ -131,7 +156,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(ccSigningName)
         }
     }
 

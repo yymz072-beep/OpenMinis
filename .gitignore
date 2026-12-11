@@ -163,3 +163,6 @@ src/android/app/libs/rclone.aar
 deps/aot/*.S
 deps/aot/.build/
 deps/aot/.build-iphonesimulator/
+
+# cc Minis 固定签名密钥（故意提交：每个构建共用同一签名，否则无法覆盖更新）
+!src/android/app/cc-release.keystore

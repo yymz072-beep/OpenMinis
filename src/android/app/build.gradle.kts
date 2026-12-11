@@ -105,7 +105,7 @@ android {
         signingConfigs {
             create("cc") {
                 storeFile = ccKeystore
-                val props = java.util.Properties()
+                val props = Properties()
                 ccSigningProps.inputStream().use { props.load(it) }
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")

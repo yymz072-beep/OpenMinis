@@ -1,5 +1,3 @@
-import java.util.Properties
-
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.Properties
